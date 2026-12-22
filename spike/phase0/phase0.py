@@ -25,7 +25,7 @@ IP = run("ipconfig", "getifaddr", WIFI)
 NAME = run("scutil", "--get", "LocalHostName") + ".local"
 
 S = {"mode": "normal", "list": "everything", "approved": {}, "events": [], "seen": {}, "pac": [],
-     "answers": {}, "off_until": 0, "list_changed": None, "facts": {}, "arrived": [], "refused": 0}
+     "answers": {}, "off_until": 0, "list_changed": None, "facts": {}, "arrived": [], "refused": 0, "variant": "a", "offhits": 0}
 held, tunnels = set(), set()
 release = asyncio.Event()
 server = None
@@ -123,7 +123,8 @@ def path_used(writer):
 
 # ---- proxy ----
 def pac():
-    via = f"PROXY {IP}:{PORT}; PROXY {NAME}:{PORT}; DIRECT"
+    both = "" if S["variant"] in "bc" else f"PROXY {NAME}:{PORT}; "
+    via = f"PROXY {IP}:{PORT}; {both}DIRECT"
     rule = f'return "{via}";' if S["list"] == "everything" else \
         f'if (host === "{HOLD_HOST}" || host === "{REFUSE_HOST}") return "{via}"; return "DIRECT";'
     net = next(i.network for n, i in interfaces() if n == WIFI and i.version == 4)
@@ -160,6 +161,9 @@ async def phone(reader, writer):
         if S["mode"] == "off":
             # Off still answers, by hanging up at once. A closed port is ignored by a Mac in
             # stealth mode, and the phone would stall instead of using its own internet.
+            S["offhits"] += 1
+            if S["variant"] == "c":      # close normally, having read the request
+                return
             return writer.transport.abort()
         if not is_approved(ip):
             return reply(writer, "403 Forbidden")
@@ -278,7 +282,16 @@ $("go").onclick=async()=>{$("go").disabled=true;$("res").textContent="";try{let 
   r.ok?say("Lend off: normal internet after "+r.secs+"s"):say("Lend off: no internet within 12s",BAD)
   $("out").textContent="Finished. Tell Claude the test is done."
 }catch(e){$("out").textContent="Stopped: "+e.message;}finally{$("go").disabled=false}}
+$("offs").onclick=async()=>{$("offs").disabled=true;$("res").textContent="";try{
+  const v=(await mac("variant"))[0],t=[];$("out").textContent="Turning Lend off, variant "+v+". Up to 90 seconds."
+  await mac("off/95");await wait(1)
+  for(let i=0;i<3;i++){const r=await probe("www.example.org",30);t.push(r);say("Load "+(i+1)+": "+(r.ok?"":"FAILED after ")+r.secs+"s",r.ok&&r.secs<5?"":BAD)}
+  await mac("mode/normal");const hits=(await mac("variant"))[1]
+  for(let i=0;i<3;i++)await mac("report/off"+v+"abc"[i]+"/"+(t[i].ok?"loaded":"failed")+"-"+t[i].secs+"/"+hits)
+  $("out").textContent="Finished variant "+v+"."
+}catch(e){$("out").textContent="Stopped: "+e.message}finally{$("offs").disabled=false}}
 if(FAST)$("go").click()
+if(location.search=="?off")$("offs").click()
 """
 
 
@@ -296,7 +309,7 @@ async def page(writer, ip, head, target):
         return reply(writer, "200 OK", PHONE + f"""<h1>Lend test</h1><p>Copy this address:</p>
 <input readonly value="http://{base}:{PORT}/lend.pac" onclick="this.setSelectionRange(0,999)">
 <ol><li>Settings → Wi-Fi → ⓘ next to this network<li>Configure Proxy → <b>Automatic</b><li>Paste it → <b>Save</b></ol>
-<button id=go>Run the test</button><p id=out>Takes about a minute and a half. Keep this page open.</p><ol id=res></ol>
+<button id=go>Run the test</button><button id=offs>Test turning off</button><p id=out>Takes about a minute and a half. Keep this page open.</p><ol id=res></ol>
 <p>When finished, set Configure Proxy back to <b>Off</b>.</p>
 <script>const T="/s/{TOKEN}/";""" + PROBE + "</script>")
     if target.startswith(f"/s/{TOKEN}/") and is_approved(ip):   # the phone's own test
@@ -309,13 +322,20 @@ async def page(writer, ip, head, target):
             S["arrived"] = []
             reply(writer, "200 OK", "[]", "application/json")
             await writer.drain()
-            return await set_mode("off", 15)
+            S["offhits"] = 0
+            return await set_mode("off", int(what[1]) if len(what) > 1 and what[1].isdigit() else 15)
+        elif what[0] == "variant":
+            return reply(writer, "200 OK", json.dumps([S["variant"], S["offhits"]]), "application/json")
         elif what[0] == "report" and re.fullmatch(r"[a-z]+", what[1]) and re.fullmatch(r"(loaded|failed)-[0-9.]{1,6}", what[2]):
             result, secs = what[2].split("-")
             S["answers"]["auto " + what[1]] = f"{result} after {secs}s, reached the Mac {what[3] if what[3].isdigit() else '?'} times"
             log(f"Phone test, {what[1]}: {S['answers']['auto ' + what[1]]}")
             save()
         return reply(writer, "200 OK", json.dumps(S["arrived"]), "application/json")
+    if re.fullmatch(r"/[abc]\.pac", target):      # Task 1: three ways of being off
+        S["variant"] = target[1]
+        log(f"Phone is now using variant {target[1]}")
+        target = "/lend.pac"
     if target == "/lend.pac" and not S["approved"]:
         # Right after a restart nobody is approved yet. Refusing would make the phone skip this
         # Mac until its Wi-Fi restarts. The proxy itself still refuses it until it scans.
