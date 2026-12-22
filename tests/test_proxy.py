@@ -151,7 +151,7 @@ async def test_second_request_is_not_sent_to_the_first_site():
 @async_test
 async def test_websocket():
     async def serve(reader, writer):
-        assert b"Upgrade: websocket" in await reader.readuntil(b"\r\n\r\n")
+        assert b"upgrade: websocket" in await reader.readuntil(b"\r\n\r\n")
         writer.write(b"HTTP/1.1 101 Switching Protocols\r\n\r\n")
         await echo(reader, writer)
 
@@ -159,7 +159,7 @@ async def test_websocket():
         reader, writer = await send(
             proxy,
             f"GET http://{ME}:{site.port}/ HTTP/1.1\r\n"
-            "Connection: Upgrade\r\nUpgrade: websocket\r\n\r\n".encode(),
+            "Connection: Upgrade\r\nupgrade: websocket\r\n\r\n".encode(),
         )
         await reader.readuntil(b"\r\n\r\n")
         for word in (b"one", b"two"):
@@ -419,3 +419,69 @@ async def test_stats_show_who_is_connected():
         await connect(proxy, site.port)
         stats = proxy.stats()
         assert (stats.connections, stats.in_use) == (1, [ME])
+
+
+async def refuse_then_listen(seen, reader, writer):
+    """Answers a request and keeps the connection, recording whatever else arrives."""
+    writer.write(b"HTTP/1.1 200 OK\r\nContent-Length: 2\r\n\r\nhi")
+    seen.extend(await reader.read(1000))
+
+
+@async_test
+async def test_second_request_after_a_declined_upgrade():
+    seen = bytearray()
+
+    async def serve(reader, writer):
+        await reader.readuntil(b"\r\n\r\n")
+        await refuse_then_listen(seen, reader, writer)
+
+    async with lend() as proxy, Site(serve) as site:
+        ask = f"GET http://{ME}:{site.port}/ HTTP/1.1\r\nConnection: Upgrade\r\nUpgrade: x\r\n\r\n"
+        reader, writer = await send(proxy, ask.encode())
+        await reader.readuntil(b"\r\n\r\nhi")
+        writer.write(b"GET http://other.example/private HTTP/1.1\r\n\r\n")
+        assert await everything(reader) == b""
+    assert seen == b""
+
+
+@async_test
+async def test_second_request_after_a_chunked_upload():
+    seen, body = bytearray(), b"5;x=1\r\nhello\r\nA\r\n0123456789\r\n0\r\nTrailer: 1\r\n\r\n"
+
+    async def serve(reader, writer):
+        await reader.readuntil(b"\r\n\r\n")
+        assert await reader.readexactly(len(body)) == body
+        await refuse_then_listen(seen, reader, writer)
+
+    async with lend() as proxy, Site(serve) as site:
+        ask = f"POST http://{ME}:{site.port}/ HTTP/1.1\r\nTransfer-Encoding: chunked\r\n\r\n"
+        reader, writer = await send(proxy, ask.encode())
+        for i in range(len(body)):  # In the smallest pieces, to split it everywhere.
+            writer.write(body[i : i + 1])
+            await asyncio.sleep(0)
+        await reader.readuntil(b"\r\n\r\nhi")
+        writer.write(b"GET http://other.example/private HTTP/1.1\r\n\r\n")
+        assert await everything(reader) == b""
+    assert seen == b""
+
+
+@async_test
+async def test_nothing_is_sent_if_turned_off_while_connecting(monkeypatch):
+    real, seen = asyncio.open_connection, bytearray()
+
+    async def serve(reader, writer):
+        seen.extend(await reader.read(1000))
+
+    async with lend() as proxy, Site(serve) as site:
+
+        async def open_connection(host, port, **options):
+            streams = await real(host, port, **options)
+            if port == site.port:
+                proxy.sharing = False
+            return streams
+
+        monkeypatch.setattr(asyncio, "open_connection", open_connection)
+        reader, _ = await send(proxy, f"GET http://{ME}:{site.port}/ HTTP/1.1\r\n\r\n".encode())
+        assert await everything(reader) == b""
+        await asyncio.sleep(0.05)
+    assert seen == b""

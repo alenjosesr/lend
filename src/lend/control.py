@@ -32,10 +32,15 @@ from lend.system.base import System
 log = logging.getLogger(__name__)
 
 _TICK_SECONDS = 2
+_REPLY_SECONDS = 20
 
 
 class NotRunning(Exception):
     pass
+
+
+class NotAnswering(Exception):
+    """There is an engine, but it gave no reply. It may still be sharing."""
 
 
 class CouldNotStart(Exception):
@@ -56,14 +61,16 @@ def _clock() -> float:
 
 def call(folder: Path, action: str, **values: Any) -> dict:
     with socket.socket(socket.AF_UNIX) as connection:
-        connection.settimeout(20)
+        connection.settimeout(_REPLY_SECONDS)
         try:
             connection.connect(str(folder / "engine.sock"))
             connection.sendall(json.dumps({"do": action, **values}).encode() + b"\n")
             with connection.makefile() as replies:
                 return json.loads(replies.readline())
-        except (OSError, ValueError) as error:
+        except (FileNotFoundError, ConnectionRefusedError) as error:
             raise NotRunning from error
+        except (OSError, ValueError) as error:
+            raise NotAnswering from error
 
 
 def reachable(ip: str, port: int, seconds: float = 2) -> bool:
@@ -84,7 +91,7 @@ def ensure_running(folder: Path) -> None:
     """Starts the engine in the background if there isn't one."""
     process, deadline = None, time.monotonic() + 10
     while time.monotonic() < deadline:
-        with contextlib.suppress(NotRunning):
+        with contextlib.suppress(NotRunning, NotAnswering):
             call(folder, "ping")
             return
         # One that has exited lost a race with another command, or with an engine shutting down.
@@ -107,6 +114,7 @@ def ensure_running(folder: Path) -> None:
 class _Control:
     def __init__(self, folder: Path, system: System, port: int) -> None:
         path = folder / "settings.json"
+        self.system = system
         self.settings: Settings = stored.load(path)
         self.save = lambda _=None: stored.save(self.settings, path)
         self.approvals = Approvals(system, self.settings, _clock, self.save)
@@ -176,6 +184,9 @@ class _Control:
         if allow is True and not self.approvals.approve(ip, asked.kind):
             raise Problem("Lend couldn't identify that phone. Check it's on this Wi-Fi.")
         self.setup.decide(ip, allow is True)
+        address = self.system.hardware_address(ip)
+        if allow is not True and address:
+            await self.do_remove(address)  # A "no" also takes back an earlier "yes".
 
     async def do_phones(self) -> dict:
         return {"phones": [asdict(p) for p in self.approvals.phones()]}

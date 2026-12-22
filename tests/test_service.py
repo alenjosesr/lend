@@ -1,6 +1,8 @@
 import asyncio
 import contextlib
 import errno
+import threading
+from concurrent.futures import ThreadPoolExecutor
 from ipaddress import ip_interface
 
 import pytest
@@ -188,3 +190,44 @@ async def test_quit_closes_the_port(system, settings):
         w.close()
         with contextlib.suppress(ConnectionError):
             await w.wait_closed()
+
+
+@async_test
+async def test_port_opens_again_after_the_network_was_lost_while_off(engine, system, proxy):
+    await engine.turn_on()
+    await engine.turn_off()
+    wifi, system.shared = system.shared, None
+    await engine.tick()
+    assert proxy.ip is None
+    system.shared = wifi
+    await engine.tick()
+    assert proxy.ip == "192.0.2.10" and not proxy.sharing
+    assert engine.status().state == "off"
+
+
+@async_test
+async def test_off_works_at_once_while_macos_is_slow(engine, system, proxy):
+    await engine.turn_on()
+    answer = threading.Event()
+    system.sharing = lambda: answer.wait(5) and system.shared
+    tick = asyncio.create_task(engine.tick())
+    await asyncio.sleep(0.05)
+    off = asyncio.create_task(engine.turn_off())
+    await asyncio.sleep(0.05)
+    sharing = proxy.sharing
+    answer.set()
+    await asyncio.gather(tick, off)
+    assert not sharing and engine.status().state == "off"
+
+
+@async_test
+async def test_stuck_name_lookups_do_not_hold_up_the_engine(engine):
+    stuck = threading.Event()
+    with ThreadPoolExecutor(1) as lookups:
+        asyncio.get_running_loop().set_default_executor(lookups)
+        lookups.submit(stuck.wait, 6)
+        try:
+            async with asyncio.timeout(1):
+                await engine.turn_on()
+        finally:
+            stuck.set()

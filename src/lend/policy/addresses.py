@@ -37,6 +37,8 @@ def _unwrap(address: IPv4Address | IPv6Address) -> IPv4Address | IPv6Address:
 
 def is_blocked(address: str, interfaces: Sequence[Interface]) -> bool:
     """True for this computer itself and its own local network. The VPN's network is allowed."""
+    if not interfaces:
+        return True  # Without knowing this computer's networks, nothing can be called safe.
     try:
         target = _unwrap(ip_address(address.split("%")[0]))
     except ValueError:

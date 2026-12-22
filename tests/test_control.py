@@ -200,3 +200,23 @@ async def test_reachable(folder, system):
     with socket.create_server(("127.0.0.1", 0)) as silent:  # Like macOS holding a connection.
         port = silent.getsockname()[1]
         assert not await asyncio.to_thread(control.reachable, "127.0.0.1", port, 0.2)
+
+
+@async_test
+async def test_no_takes_back_an_earlier_yes(folder, system):
+    async with running(folder, system) as ask:
+        await ask("on")
+        for allow in (True, False):
+            await scan(ask)
+            assert (await ask("decide", ip="127.0.0.1", allow=allow))["ok"]
+        assert (await ask("phones"))["phones"] == []
+
+
+def test_a_silent_engine_is_not_taken_for_a_stopped_one(folder, monkeypatch):
+    folder.mkdir()
+    monkeypatch.setattr(control, "_REPLY_SECONDS", 0.1, raising=False)
+    with socket.socket(socket.AF_UNIX) as silent:
+        silent.bind(str(folder / "engine.sock"))
+        silent.listen()
+        with pytest.raises(control.NotAnswering):
+            control.call(folder, "off")

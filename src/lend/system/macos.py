@@ -50,6 +50,7 @@ class MacSystem:
 
     def __init__(self) -> None:
         self._known: dict[str, tuple[float, Any]] = {}
+        self._last: list[Interface] = []
         self._router: tuple[str, str] | None = None
 
     def _remember(self, name: str, seconds: float, ask: Callable[[], Any]) -> Any:
@@ -61,7 +62,12 @@ class MacSystem:
         return answer
 
     def interfaces(self) -> list[Interface]:
-        return self._remember("interfaces", 1.5, lambda: parse_ifconfig(_run("/sbin/ifconfig")))
+        return self._remember("interfaces", 1.5, self._ask_interfaces)
+
+    def _ask_interfaces(self) -> list[Interface]:
+        # There is always at least loopback, so nothing means macOS didn't answer.
+        self._last = parse_ifconfig(_run("/sbin/ifconfig")) or self._last
+        return self._last
 
     def sharing(self) -> Interface | None:
         return self._remember("sharing", 1.5, self._sharing)

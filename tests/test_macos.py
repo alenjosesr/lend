@@ -72,3 +72,13 @@ def test_network_is_remembered_while_the_router_is_quiet(monkeypatch):
     assert system.network_id() == "6a:00:5e:00:53:01"
     gateway, now = "192.0.2.254", now + 60  # A different network, not a quiet router.
     assert system.network_id() is None
+
+
+def test_interfaces_are_remembered_when_macos_does_not_answer(monkeypatch):
+    text, now = IFCONFIG, 1000.0
+    monkeypatch.setattr(macos, "_run", lambda *_: text)
+    monkeypatch.setattr(macos.time, "monotonic", lambda: now)
+    system = MacSystem()
+    known = system.interfaces()
+    text, now = "", now + 60
+    assert known and system.interfaces() == known

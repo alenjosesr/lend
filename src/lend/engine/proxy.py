@@ -13,6 +13,7 @@ from collections.abc import Callable, Sequence
 from dataclasses import dataclass
 from itertools import zip_longest
 
+from lend.engine.body import PlainBody
 from lend.engine.pac import CHECK_HOST, build_pac
 from lend.engine.request import BadRequest, Request, parse_head
 from lend.engine.setup import Setup, page
@@ -218,13 +219,28 @@ class Proxy:
         async with asyncio.timeout(self._limits.connect_seconds):
             site = await _connect(await self._look_up(request), request.port)
         link.writers.append(site[1])
+        if not self._sharing or not self._approvals.allowed(link.ip):
+            return  # Turned off or removed while connecting.
         link.active, link.busy = time.monotonic(), True
         if request.kind == "connect":
             writer.write(b"HTTP/1.1 200 Connection established\r\n\r\n")
             await self._relay((reader, writer), site, link, None)
         else:
-            site[1].write(request.forward_head())
-            await self._relay((reader, writer), site, link, _body_length(request))
+            head = request.forward_head()
+            site[1].write(head)
+            body = PlainBody(request)
+            if b"\r\nConnection: Upgrade\r\n" in head and await self._upgraded(site[0], writer):
+                body = None
+            await self._relay((reader, writer), site, link, body)
+
+    async def _upgraded(self, site: asyncio.StreamReader, phone: asyncio.StreamWriter) -> bool:
+        """Passes on the site's answer. True if it agreed to become a two-way connection."""
+        while True:
+            head = await site.readuntil(b"\r\n\r\n")
+            phone.write(head)
+            status = head[9:12]
+            if status == b"101" or not status.startswith(b"1"):
+                return status == b"101"
 
     async def _look_up(self, request: Request) -> list[str]:
         """Safe addresses only, looked up once so the answer can't change before it's used."""
@@ -240,7 +256,9 @@ class Proxy:
 
     # Copying
 
-    async def _relay(self, phone: Streams, site: Streams, link: _Link, body: int | None) -> None:
+    async def _relay(
+        self, phone: Streams, site: Streams, link: _Link, body: PlainBody | None
+    ) -> None:
         up = asyncio.create_task(self._copy(phone[0], site[1], link, "up", body))
         down = asyncio.create_task(self._copy(site[0], phone[1], link, "down", None))
         try:
@@ -253,17 +271,16 @@ class Proxy:
         phone[1].close()
         await phone[1].wait_closed()
 
-    async def _copy(self, reader, writer, link: _Link, way: str, left: int | None) -> None:
+    async def _copy(self, reader, writer, link: _Link, way: str, body: PlainBody | None) -> None:
         while data := await reader.read(_CHUNK):
-            if left is not None:
-                left -= len(data)
-                if left < 0:  # Another request, perhaps for another site. The phone will retry.
-                    return link.drop()
+            if body and not body.accepts(data):
+                # Another request, perhaps for another site. The phone will try again.
+                return link.drop()
             link.active = time.monotonic()
             self._bytes[way] += len(data)
             writer.write(data)
             await writer.drain()
-        if left is None:  # A plain request already said how long it is.
+        if not body:  # A plain request already said how long it is.
             writer.write_eof()
 
     # Pages
@@ -304,11 +321,3 @@ class Proxy:
         writer.close()
         async with asyncio.timeout(self._limits.head_seconds):
             await writer.wait_closed()
-
-
-def _body_length(request: Request) -> int | None:
-    """How much the phone may send after the head, or None if that can't be known."""
-    if request.header("transfer-encoding") or b"\r\nUpgrade: " in request.forward_head():
-        return None
-    length = request.header("content-length")
-    return int(length) if length.isdecimal() and length.isascii() else 0

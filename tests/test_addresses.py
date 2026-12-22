@@ -28,3 +28,7 @@ def test_allowed(address):
 def test_a_vpn_network_is_not_the_macs_own():
     vpn = Interface("utun5", ip_interface("10.8.0.2/16"))
     assert not is_blocked("10.8.0.77", [WIFI, vpn])
+
+
+def test_everything_is_blocked_when_the_networks_are_unknown():
+    assert is_blocked("93.184.216.34", [])

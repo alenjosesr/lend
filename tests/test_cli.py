@@ -202,3 +202,30 @@ def test_says_when_macos_keeps_phones_out(engine, terminal, capsys, monkeypatch)
     assert out.count("Phones can't reach this Mac yet.") == 1
     assert out.count("Phones can reach this Mac now.") == 1
     assert out.index("can't reach") < out.index("can reach")
+
+
+@pytest.mark.parametrize(
+    "command", [["off"], ["quit", "--yes"], ["phones", "remove", "iPhone"], ["status"], []]
+)
+def test_never_claims_success_after_a_failure(engine, capsys, monkeypatch, command):
+    def silent(*_, **__):
+        raise control.NotAnswering
+
+    works = engine.call
+    failing = {"off": "off", "quit": "quit", "phones": "remove", "status": "status"}
+
+    def refuses(folder, action, **values):
+        if action == failing.get(command[0] if command else "", "token"):
+            return {"ok": False, "error": "Something went wrong. Try again."}
+        return works(folder, action, **values)
+
+    engine.statuses = [{}, {}]
+    for call, message in [
+        (refuses, "Something went wrong. Try again."),
+        (silent, "Lend isn't answering, so it may still be sharing. Try again."),
+    ]:
+        monkeypatch.setattr(control, "call", call)
+        assert cli.main(command) == 1
+        printed = capsys.readouterr()
+        assert printed.err == message + "\n"
+        assert not any(w in printed.out for w in ("Lend is off", "stopped", "no longer"))

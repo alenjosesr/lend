@@ -71,3 +71,14 @@ def test_same_phone_is_listed_once_and_names_stay_different(system, approvals):
     approvals.approve("192.0.2.77", "iPhone")
     approvals.approve("192.0.2.78", "iPhone")
     assert [p.name for p in approvals.phones()] == ["iPhone", "iPhone 2"]
+
+
+@pytest.mark.parametrize("missing", ["hardware", "network"])
+def test_a_gap_in_the_answers_is_not_remembered(system, approvals, missing):
+    system.hardware = {"192.0.2.77": MAC}
+    approvals.approve("192.0.2.77", "iPhone")
+    known = getattr(system, missing)
+    setattr(system, missing, {} if missing == "hardware" else None)
+    assert not approvals.allowed("192.0.2.77")
+    setattr(system, missing, known)
+    assert approvals.allowed("192.0.2.77")

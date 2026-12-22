@@ -5,7 +5,8 @@ from collections.abc import Callable
 from lend.settings import Phone, Settings
 from lend.system.base import System
 
-_REMEMBER_SECONDS = 30
+_REMEMBER_YES_SECONDS = 30
+_REMEMBER_NO_SECONDS = 2
 
 
 class Approvals:
@@ -25,13 +26,16 @@ class Approvals:
 
     def _find(self, ip: str) -> Phone | None:
         now = self._clock()
-        when, phone = self._answers.get(ip, (float("-inf"), None))
-        if now - when >= _REMEMBER_SECONDS:
-            address = self._system.hardware_address(ip)
+        until, phone = self._answers.get(ip, (float("-inf"), None))
+        if now >= until:
+            address, network = self._system.hardware_address(ip), self._system.network_id()
+            if not address or not network:
+                return None  # Not a "no", only a gap in what macOS knows. Ask again next time.
             phone = next((p for p in self.phones() if p.hardware_address == address), None)
             if len(self._answers) > 1000:
                 self._answers.clear()
-            self._answers[ip] = (now, phone)
+            keep = _REMEMBER_YES_SECONDS if phone else _REMEMBER_NO_SECONDS
+            self._answers[ip] = (now + keep, phone)
         return phone
 
     def network_changed(self) -> None:

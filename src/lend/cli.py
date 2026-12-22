@@ -34,8 +34,19 @@ def _fail(message: str) -> int:
     return 1
 
 
-def _ask(action: str, **values) -> dict:
+class _Refused(Exception):
+    pass
+
+
+def _try(action: str, **values) -> dict:
     return control.call(control.folder(), action, **values)
+
+
+def _ask(action: str, **values) -> dict:
+    reply = _try(action, **values)
+    if not reply["ok"]:
+        raise _Refused(reply["error"])
+    return reply
 
 
 def _time_left(status: dict) -> str:
@@ -75,13 +86,13 @@ def qr(text: str) -> list[str]:
 def _turn_on(choice: str | None) -> int:
     values = {} if choice is None else {"minutes": CHOICES[choice]}
     control.ensure_running(control.folder())
-    reply = _ask("on", **values)
+    reply = _try("on", **values)
     if reply.get("needs") == "vpn":
         if not _is_terminal():
             return _fail(f"{reply['error']} Run lend in a terminal to continue.")
         if not _yes(f"{reply['error']} Continue?"):
             return 1
-        reply = _ask("on", confirm_vpn=True, **values)
+        reply = _try("on", confirm_vpn=True, **values)
     if not reply["ok"]:
         return _fail(reply["error"])
 
@@ -129,7 +140,7 @@ def _follow(status: dict, mac: SplitResult) -> int:
             scanned = True
             question = f'{phone["kind"]} wants to connect. Does it show "{phone["words"]}"? Allow?'
             allow = _yes(question)
-            reply = _ask("decide", ip=phone["ip"], allow=allow)
+            reply = _try("decide", ip=phone["ip"], allow=allow)
             if not reply["ok"]:
                 print(reply["error"])
             else:
@@ -238,7 +249,9 @@ def main(argv: list[str] | None = None) -> int:
         else:
             print("Lend is off.")
         return 3 if given.command == "status" else 0
-    except control.CouldNotStart as error:
+    except control.NotAnswering:
+        return _fail("Lend isn't answering, so it may still be sharing. Try again.")
+    except (control.CouldNotStart, _Refused) as error:
         return _fail(str(error))
     except KeyboardInterrupt:
         print()

@@ -4,6 +4,7 @@ import asyncio
 import contextlib
 import errno
 from collections.abc import Callable
+from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass
 from typing import Literal
 
@@ -71,10 +72,13 @@ class Engine:
         self._on = False
         self._off_at: float | None = None
         self._problem: str | None = None
+        self._keep_open = False  # From the first time on until quit, even while off.
         self._listening: str | None = None  # The address the port is open on.
         self._network: str | None = None
         self._awake = contextlib.ExitStack()
         self._changing = asyncio.Lock()
+        # Its own thread, so stuck name lookups can't stop Lend from being turned off.
+        self._questions = ThreadPoolExecutor(1)
 
     async def turn_on(self) -> None:
         """Also starts the time until auto-off again, if sharing is already on."""
@@ -82,6 +86,7 @@ class Engine:
             if self._vpn_is_up() and not self._settings.vpn_confirmed:
                 raise VpnNotConfirmed
             await self._listen()
+            self._keep_open = True
             if not self._on:
                 self._awake.enter_context(self._system.keep_awake())
             self._on, self._problem = True, None
@@ -91,20 +96,23 @@ class Engine:
 
     async def turn_off(self) -> None:
         """Stops sharing. The port stays open so phones are hung up on, not left waiting."""
+        self._turn_off()  # At once, whatever else is going on. Then again, in case that was "on".
         async with self._changing:
             self._turn_off()
 
     async def quit(self) -> None:
         async with self._changing:
             self._turn_off()
+            self._keep_open = False
             await self._close()
+            self._questions.shutdown(wait=False)
 
     async def tick(self) -> None:
         """Runs every couple of seconds."""
         async with self._changing:
             if self._on and self._off_at is not None and self._clock() >= self._off_at:
                 self._turn_off()
-            if not self._on and not self._listening:
+            if not self._keep_open:
                 return
             try:
                 await self._listen()
@@ -147,8 +155,8 @@ class Engine:
 
     async def _listen(self) -> None:
         """Opens the port on the current network, moving it if the network changed."""
-        shared, network = await asyncio.to_thread(
-            lambda: (self._system.sharing(), self._system.network_id())
+        shared, network = await asyncio.get_running_loop().run_in_executor(
+            self._questions, lambda: (self._system.sharing(), self._system.network_id())
         )
         ip = str(shared.address.ip) if shared else None
         if ip != self._listening:
