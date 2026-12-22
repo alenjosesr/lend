@@ -104,14 +104,15 @@ async def test_allow_list_and_remove_a_phone(folder, system):
 
 
 @async_test
-async def test_a_phone_that_cannot_be_identified_stays_waiting(folder, system):
+async def test_a_phone_macos_hides_can_be_allowed_and_refused(folder, system):
+    system.hardware, system.network = {}, None
     async with running(folder, system) as ask:
         await ask("on")
-        await scan(ask)
-        system.hardware = {}
-        reply = await ask("decide", ip="127.0.0.1", allow=True)
-        assert not reply["ok"] and reply["error"].endswith(".")
-        assert len((await ask("status"))["status"]["pending"]) == 1
+        for allow, names in [(True, ["iPhone"]), (False, [])]:
+            await scan(ask)
+            reply = await ask("decide", ip="127.0.0.1", allow=allow)
+            assert reply == ({"ok": True, "remembered": False} if allow else {"ok": True})
+            assert [p["name"] for p in (await ask("phones"))["phones"]] == names
 
 
 @async_test

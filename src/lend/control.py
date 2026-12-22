@@ -177,16 +177,18 @@ class _Control:
             "ip_url": f"http://{self.proxy.ip}:{self.proxy.port}{path}",
         }
 
-    async def do_decide(self, ip: str, allow: bool) -> None:
+    async def do_decide(self, ip: str, allow: bool) -> dict | None:
         asked = next((p for p in self.setup.pending() if p.ip == ip), None)
         if not asked:
             raise Problem("That phone is no longer waiting. Scan the code again.")
-        if allow is True and not self.approvals.approve(ip, asked.kind):
-            raise Problem("Lend couldn't identify that phone. Check it's on this Wi-Fi.")
-        self.setup.decide(ip, allow is True)
-        address = self.system.hardware_address(ip)
-        if allow is not True and address:
-            await self.do_remove(address)  # A "no" also takes back an earlier "yes".
+        if allow is True:
+            remembered = self.approvals.approve(ip, asked.kind)
+            self.setup.decide(ip, True)
+            return {"remembered": remembered}
+        self.setup.decide(ip, False)
+        for known_as in (ip, self.system.hardware_address(ip)):
+            if known_as:
+                await self.do_remove(known_as)  # A "no" also takes back an earlier "yes".
 
     async def do_phones(self) -> dict:
         return {"phones": [asdict(p) for p in self.approvals.phones()]}

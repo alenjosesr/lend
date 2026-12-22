@@ -16,7 +16,7 @@ class FakeEngine:
     def __init__(self):
         self.asked, self.statuses, self.vpn, self.error = [], [], False, None
         self.phones = [{"name": "iPhone", "hardware_address": "6a:00:5e:00:53:01"}]
-        self.running = True
+        self.running = self.remembered = True
 
     def call(self, folder, action, **values):
         if not self.running:
@@ -38,6 +38,8 @@ class FakeEngine:
                 "url": "http://my-mac.local:8899/s/abc",
                 "ip_url": "http://192.0.2.10:8899/s/abc",
             }
+        if action == "decide" and values["allow"]:
+            return {"ok": True, "remembered": self.remembered}
         return {"ok": True, "phones": self.phones}
 
     def did(self, action):
@@ -186,7 +188,9 @@ def test_phones(engine, capsys):
 
 def test_qr_code_is_dark_on_light():
     code = cli.qr("http://my-mac.local:8899/s/abc")
-    assert all(line.startswith("\x1b[30;107m") and line.endswith("\x1b[0m") for line in code)
+    assert all(
+        line.startswith("\x1b[38;5;16;48;5;231m") and line.endswith("\x1b[0m") for line in code
+    )
 
 
 def test_defaults_match():
@@ -229,3 +233,12 @@ def test_never_claims_success_after_a_failure(engine, capsys, monkeypatch, comma
         printed = capsys.readouterr()
         assert printed.err == message + "\n"
         assert not any(w in printed.out for w in ("Lend is off", "stopped", "no longer"))
+
+
+def test_says_when_a_phone_is_not_remembered(engine, terminal, capsys):
+    engine.remembered = False
+    terminal[0].append("y")
+    engine.statuses = [{}, {"pending": [ASKED]}, {}]
+    cli.main([])
+    out = capsys.readouterr().out
+    assert "Allowed until Lend turns off or this Mac sleeps." in out

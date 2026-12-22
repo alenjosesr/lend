@@ -231,3 +231,31 @@ async def test_stuck_name_lookups_do_not_hold_up_the_engine(engine):
                 await engine.turn_on()
         finally:
             stuck.set()
+
+
+@pytest.mark.parametrize("ends", ["off", "auto-off", "network", "address", "sleep"])
+@async_test
+async def test_session_approval_ends(engine, system, proxy, ends):
+    system.hardware, system.network = {}, None
+    await engine.turn_on()
+    engine.approvals.approve("192.0.2.77", "iPhone")
+    system.clock.advance(2)
+    await engine.tick()
+    assert engine.approvals.allowed("192.0.2.77")
+    proxy.dropped = 0
+    if ends == "off":
+        await engine.turn_off()
+    elif ends == "auto-off":
+        for _ in range(720):
+            system.clock.advance(10)
+            await engine.tick()
+    else:
+        if ends == "network":
+            system.network = "router-2"
+        elif ends == "address":
+            system.shared = Interface("en0", ip_interface("192.0.2.20/24"))
+        else:
+            system.clock.advance(60)  # Ticks stop while the Mac sleeps, perhaps to be moved.
+        await engine.tick()
+        assert proxy.dropped
+    assert not engine.approvals.allowed("192.0.2.77")

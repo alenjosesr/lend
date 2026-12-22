@@ -44,6 +44,11 @@ it also covers other scripts run by the same Python.
 | `lend off` | Stops sharing |
 | `lend quit` | Stops the background program as well |
 
+Recent macOS hides nearby devices from some copies of Python, including the ones
+`uv` installs. Lend then can't remember a phone: it's allowed until Lend turns
+off, the Mac sleeps or the network changes. After that, scan the code again. The
+phone's proxy setting stays as it is.
+
 Closing `lend` with Ctrl+C doesn't stop sharing. It turns off by itself when the
 time is up.
 

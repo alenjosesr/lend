@@ -52,9 +52,25 @@ def test_approve_takes_effect_at_once_and_is_saved(system, approvals, saved):
     assert saved[-1].phones == {"router-1": [Phone(MAC, "iPhone")]}
 
 
-def test_unknown_hardware_address_is_never_allowed(system, approvals):
-    assert not approvals.approve("192.0.2.77", "iPhone")
-    assert not approvals.allowed("192.0.2.77")
+@pytest.mark.parametrize("missing", ["hardware", "network"])
+def test_a_phone_macos_hides_is_allowed_until_the_session_ends(system, approvals, saved, missing):
+    system.hardware = {"192.0.2.77": MAC}
+    setattr(system, missing, {} if missing == "hardware" else None)
+    assert not approvals.approve("192.0.2.77", "iPhone")  # Allowed, but not remembered.
+    assert approvals.allowed("192.0.2.77") and not approvals.allowed("192.0.2.78")
+    assert [p.name for p in approvals.phones()] == ["iPhone"]
+    assert saved == []
+    approvals.end_session()
+    assert not approvals.allowed("192.0.2.77") and approvals.phones() == []
+
+
+def test_remove_a_phone_macos_hides(approvals):
+    approvals.approve("192.0.2.77", "iPhone")
+    approvals.approve("192.0.2.78", "iPhone")
+    [first, second] = approvals.phones()
+    assert second.name == "iPhone 2"
+    approvals.remove(first.hardware_address)
+    assert not approvals.allowed("192.0.2.77") and approvals.allowed("192.0.2.78")
 
 
 def test_remove(system, approvals, saved):

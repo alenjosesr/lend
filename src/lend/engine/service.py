@@ -15,6 +15,7 @@ from lend.settings import Settings
 from lend.system.base import System
 
 PORT = 8899
+_ASLEEP_SECONDS = 30  # A gap this long between ticks means the Mac was asleep.
 
 
 class Problem(Exception):
@@ -75,6 +76,7 @@ class Engine:
         self._keep_open = False  # From the first time on until quit, even while off.
         self._listening: str | None = None  # The address the port is open on.
         self._network: str | None = None
+        self._last_tick = clock()
         self._awake = contextlib.ExitStack()
         self._changing = asyncio.Lock()
         # Its own thread, so stuck name lookups can't stop Lend from being turned off.
@@ -112,6 +114,10 @@ class Engine:
         async with self._changing:
             if self._on and self._off_at is not None and self._clock() >= self._off_at:
                 self._turn_off()
+            before, self._last_tick = self._last_tick, self._clock()
+            if self._last_tick - before > _ASLEEP_SECONDS:
+                # The Mac may have been moved to a network that looks the same.
+                self._network_changed()
             if not self._keep_open:
                 return
             try:
@@ -146,7 +152,12 @@ class Engine:
     def _turn_off(self) -> None:
         self._on, self._off_at = False, None
         self._proxy.sharing = False
+        self.approvals.end_session()
         self._awake.close()
+
+    def _network_changed(self) -> None:
+        self.approvals.network_changed()
+        self._proxy.drop_unapproved()
 
     async def _close(self) -> None:
         if self._listening:
@@ -161,10 +172,10 @@ class Engine:
         ip = str(shared.address.ip) if shared else None
         if ip != self._listening:
             await self._close()
+            self._network_changed()
         if network != self._network:
             self._network = network
-            self.approvals.network_changed()
-            self._proxy.drop_unapproved()
+            self._network_changed()
         if not ip:
             raise NoNetwork
         if self._listening:

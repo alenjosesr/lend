@@ -72,14 +72,17 @@ def _describe(status: dict) -> str:
 
 
 def qr(text: str) -> list[str]:
-    """Two rows of squares per line, always black on white so a camera can read it."""
+    """Two rows of squares per line, always black on white so a camera can read it.
+
+    The colours are numbered because terminal themes change the named ones.
+    """
     rows = [list(row) for row in segno.make(text, error="l").matrix_iter(border=3)]
     if len(rows) % 2:
         rows.append([0] * len(rows[0]))
     lines = []
     for top, bottom in zip(rows[::2], rows[1::2], strict=True):
         squares = "".join(" ▄▀█"[2 * bool(a) + bool(b)] for a, b in zip(top, bottom, strict=True))
-        lines.append(f"\x1b[30;107m{squares}\x1b[0m")
+        lines.append(f"\x1b[38;5;16;48;5;231m{squares}\x1b[0m")
     return lines
 
 
@@ -145,6 +148,11 @@ def _follow(status: dict, mac: SplitResult) -> int:
                 print(reply["error"])
             else:
                 print("Allowed. Finish on the phone." if allow else "Blocked.")
+                if allow and not reply["remembered"]:
+                    print(
+                        "Allowed until Lend turns off or this Mac sleeps. macOS doesn't let this "
+                        "Python recognise devices, so Lend can't remember the phone."
+                    )
         for name in status["phones"]:
             if name not in connected:
                 connected.add(name)
