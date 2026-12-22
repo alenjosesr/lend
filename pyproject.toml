@@ -1,0 +1,35 @@
+[project]
+name = "lend"
+version = "0.1.0"
+description = "Use your Mac's connection, VPN included, on your phone."
+readme = "README.md"
+license = "Apache-2.0"
+requires-python = ">=3.11"
+authors = [{ name = "Alen Joses R" }]
+keywords = ["vpn", "proxy", "iphone", "android", "network"]
+dependencies = ["segno>=1.6"]
+
+[project.scripts]
+lend = "lend.cli:main"
+
+[build-system]
+requires = ["hatchling>=1.25"]
+build-backend = "hatchling.build"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/lend"]
+
+[dependency-groups]
+dev = ["pytest>=8.3", "pytest-xdist>=3.6", "ruff>=0.8"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = "-q"
+pythonpath = ["tests"]
+
+[tool.ruff]
+line-length = 100
+extend-exclude = ["spike"]
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "B", "UP", "ASYNC"]
