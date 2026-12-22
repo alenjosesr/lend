@@ -1,0 +1,114 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="color-scheme" content="dark light">
+<title>Lend</title>
+<style>
+:root{--bg:#0a0c0b;--surface:#0d110f;--rule:#26302a;--text:#d7dccf;--muted:#8f9b90;--accent:#b6ff4a;--on:#0a0c0b;--bad:#ff7a6b}
+@media (prefers-color-scheme:light){:root{--bg:#f4f5f0;--surface:#fff;--rule:#c8cec4;--text:#1d231f;--muted:#4c564e;--accent:#2f6b00;--on:#fff;--bad:#b3261e}}
+*{box-sizing:border-box}
+body{margin:0 auto;max-width:34rem;padding:1.5rem 1.25rem 3rem;background:var(--bg);color:var(--text);font:1.0625rem/1.5 system-ui,sans-serif}
+h1{font-size:1.6rem;line-height:1.2;margin:.25rem 0 .75rem}
+h2{font-size:1.125rem;margin:2rem 0 .5rem}
+.brand{color:var(--muted);font-weight:600}
+.words{font:600 2rem/1.2 ui-monospace,Menlo,monospace;color:var(--accent);border:1px solid var(--rule);background:var(--surface);border-radius:.75rem;padding:1.25rem;text-align:center;margin:1.25rem 0}
+input{width:100%;font:1rem ui-monospace,Menlo,monospace;color:var(--accent);background:var(--surface);border:1px solid var(--rule);border-radius:.625rem;padding:.8rem}
+button{width:100%;margin:.6rem 0;padding:.85rem;border:0;border-radius:.75rem;background:var(--accent);color:var(--on);font:600 1.0625rem system-ui,sans-serif}
+button:disabled{opacity:.5}
+:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
+ol,ul{padding-left:1.4rem}li{margin:.35rem 0}
+.note{color:var(--muted)}.bad{color:var(--bad)}.good{color:var(--accent);font-weight:600}
+[hidden]{display:none}
+</style>
+<body data-state="__STATE__" data-kind="__KIND__" data-base="__BASE__">
+<p class="brand">Lend</p>
+
+<main id="waiting" hidden>
+  <h1>Allow this phone on your computer</h1>
+  <p>Check that your computer shows the same two words, then choose Allow there.</p>
+  <p class="words">__WORDS__</p>
+  <p class="note" role="status">Waiting for your computer.</p>
+</main>
+
+<main id="blocked" hidden>
+  <h1>This phone wasn't allowed</h1>
+  <p>If that was a mistake, scan the code on your computer again.</p>
+</main>
+
+<main id="allowed" hidden>
+  <h1>One setting left on this phone</h1>
+  <label for="pac">Copy this address</label>
+  <input id="pac" readonly value="__BASE__/lend.pac">
+  <button id="copy">Copy address</button>
+  <section id="iphone">
+    <h2>On iPhone</h2>
+    <ol>
+      <li>Open <b>Settings</b>, then <b>Wi-Fi</b>.</li>
+      <li>Tap <b>ⓘ</b> next to this network.</li>
+      <li>Tap <b>Configure Proxy</b>, then <b>Automatic</b>.</li>
+      <li>Paste the address into <b>URL</b> and tap <b>Save</b>.</li>
+    </ol>
+  </section>
+  <section id="android">
+    <h2>On Android</h2>
+    <ol>
+      <li>Open <b>Settings</b>, then <b>Wi-Fi</b>.</li>
+      <li>Open this network and tap <b>Edit</b>.</li>
+      <li>Under <b>Advanced</b>, set <b>Proxy</b> to <b>Proxy Auto-Config</b>.</li>
+      <li>Paste the address and tap <b>Save</b>.</li>
+    </ol>
+    <p class="note">Names differ a little between phones.</p>
+  </section>
+  <h2>Then come back here</h2>
+  <button id="check">Check my phone</button>
+  <p id="result" role="status"></p>
+  <div id="help" hidden>
+    <ul>
+      <li>Check the address was pasted in full and saved.</li>
+      <li>Turn Wi-Fi off and on again.</li>
+      <li>Turn off iCloud Private Relay and any VPN on this phone.</li>
+    </ul>
+  </div>
+  <p class="note">Finished with Lend? Set Configure Proxy to Off.</p>
+</main>
+
+<script>
+const $ = id => document.getElementById(id), data = document.body.dataset
+$(data.state).hidden = false
+if (data.kind == "iPhone") $("android").hidden = true
+if (data.kind == "Android phone") $("iphone").hidden = true
+
+if (data.state == "waiting") setInterval(async () => {
+  try {
+    const answer = await fetch(location.pathname + "/state", {cache: "no-store"})
+    if (await answer.text() != "waiting") location.reload()
+  } catch {}
+}, 1500)
+
+$("pac").onfocus = () => $("pac").setSelectionRange(0, 999)
+$("copy").onclick = () => {
+  $("pac").focus()
+  $("pac").setSelectionRange(0, 999)
+  let copied = false
+  try { copied = document.execCommand("copy") } catch {}
+  $("copy").textContent = copied ? "Copied" : "Now tap Copy above the address"
+}
+
+$("check").onclick = async () => {
+  $("check").disabled = true
+  $("help").hidden = true
+  $("result").className = "note"
+  $("result").textContent = "Checking."
+  const stop = new AbortController(), timer = setTimeout(() => stop.abort(), 8000)
+  let works = false
+  try {
+    works = (await fetch("http://check.lend.invalid/", {cache: "no-store", signal: stop.signal})).status == 204
+  } catch {}
+  clearTimeout(timer)
+  $("result").className = works ? "good" : "bad"
+  $("result").textContent = works ? "This phone is using your Mac." : "This phone is not using your Mac yet."
+  $("help").hidden = works
+  $("check").disabled = false
+}
+</script>
