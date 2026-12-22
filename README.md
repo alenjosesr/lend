@@ -58,6 +58,8 @@ time is up.
   but they could see which sites you visit.
 - **If the VPN isn't yours**, check you're allowed to share it. Phones you allow
   can reach what it reaches.
+- Some Wi-Fi extenders make several devices look like one. Behind one of those,
+  allowing one phone may allow the others too.
 - Lend installs no certificate, can't read secure pages, never saves the sites
   you visit, and contacts nothing by itself.
 - Phones can't reach the Mac itself or other devices on your network through
