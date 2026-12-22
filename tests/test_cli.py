@@ -33,7 +33,11 @@ class FakeEngine:
             self.statuses = self.statuses or None
             return {"ok": True, "status": {**STATUS, **now}}
         if action == "token":
-            return {"ok": True, "url": "http://my-mac.local:8899/s/abc", "ip_url": "http://1/s/abc"}
+            return {
+                "ok": True,
+                "url": "http://my-mac.local:8899/s/abc",
+                "ip_url": "http://192.0.2.10:8899/s/abc",
+            }
         return {"ok": True, "phones": self.phones}
 
     def did(self, action):
@@ -45,6 +49,7 @@ def engine(monkeypatch):
     engine = FakeEngine()
     monkeypatch.setattr(control, "call", engine.call)
     monkeypatch.setattr(control, "ensure_running", lambda folder: None)
+    monkeypatch.setattr(control, "reachable", lambda ip, port: True)
     monkeypatch.setattr(cli.time, "sleep", lambda _: None)
     return engine
 
@@ -186,3 +191,14 @@ def test_qr_code_is_dark_on_light():
 
 def test_defaults_match():
     assert Settings().auto_off_minutes == cli.CHOICES["2h"]
+
+
+def test_says_when_macos_keeps_phones_out(engine, terminal, capsys, monkeypatch):
+    answers = [False, False, True]
+    monkeypatch.setattr(control, "reachable", lambda ip, port: answers.pop(0))
+    engine.statuses = [{}, {}, {}, {}]
+    cli.main([])
+    out = capsys.readouterr().out
+    assert out.count("Phones can't reach this Mac yet.") == 1
+    assert out.count("Phones can reach this Mac now.") == 1
+    assert out.index("can't reach") < out.index("can reach")

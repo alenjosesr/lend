@@ -189,3 +189,14 @@ def test_second_engine_joins_the_first(folder):
         assert (folder / "engine.log").stat().st_mode & 0o777 == 0o600
     finally:
         control.call(folder, "quit")
+
+
+@async_test
+async def test_reachable(folder, system):
+    async with running(folder, system) as ask:
+        await ask("on")
+        port = int((await ask("token"))["url"].split(":")[2].split("/")[0])
+        assert await asyncio.to_thread(control.reachable, "127.0.0.1", port)
+    with socket.create_server(("127.0.0.1", 0)) as silent:  # Like macOS holding a connection.
+        port = silent.getsockname()[1]
+        assert not await asyncio.to_thread(control.reachable, "127.0.0.1", port, 0.2)

@@ -66,6 +66,20 @@ def call(folder: Path, action: str, **values: Any) -> dict:
             raise NotRunning from error
 
 
+def reachable(ip: str, port: int, seconds: float = 2) -> bool:
+    """Whether Lend answers on its own address. The macOS firewall can keep phones waiting."""
+    try:
+        with socket.create_connection((ip, port), seconds) as connection:
+            connection.settimeout(seconds)
+            connection.sendall(b"GET / HTTP/1.1\r\n\r\n")
+            connection.recv(1)  # Lend hangs up on this.
+            return True
+    except ConnectionResetError:
+        return True
+    except OSError:
+        return False
+
+
 def ensure_running(folder: Path) -> None:
     """Starts the engine in the background if there isn't one."""
     process, deadline = None, time.monotonic() + 10

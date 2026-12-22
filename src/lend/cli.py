@@ -5,6 +5,7 @@ import json
 import os
 import sys
 import time
+from urllib.parse import SplitResult, urlsplit
 
 import segno
 
@@ -96,19 +97,28 @@ def _turn_on(choice: str | None) -> int:
     print(f"\n{link['url']}")
     print(f"If that doesn't open: {link['ip_url']}\n")
     try:
-        return _follow(status)
+        return _follow(status, urlsplit(link["ip_url"]))
     except (KeyboardInterrupt, EOFError):
         # `status` is kept up to date by _follow, so this doesn't have to ask the engine.
         print(f"\nStill sharing. {_time_left(status)} To stop now: lend off")
         return 0
 
 
-def _follow(status: dict) -> int:
+def _follow(status: dict, mac: SplitResult) -> int:
     """Shows what happens and asks about new phones, until sharing ends."""
     started, scanned, state = time.monotonic(), False, status["state"]
     hinted = expired = False
     connected: set[str] = set()
+    reachable = control.reachable(mac.hostname, mac.port)
+    if not reachable:
+        print(
+            "Phones can't reach this Mac yet. If macOS is asking whether Python may accept "
+            "incoming connections, phones can connect only if you allow it.\n"
+        )
     while True:
+        if not reachable and control.reachable(mac.hostname, mac.port):
+            reachable = True
+            print("Phones can reach this Mac now.")
         status.update(_ask("status")["status"])
         if status["state"] != state:
             state = status["state"]
@@ -131,10 +141,7 @@ def _follow(status: dict) -> int:
         waited = time.monotonic() - started
         if not (scanned or connected or hinted) and waited > _NO_PHONE_YET_SECONDS:
             hinted = True
-            print(
-                "Nothing yet? Check the phone is on this Wi-Fi, "
-                "and that macOS allows Python to accept connections."
-            )
+            print("Nothing yet? Check the phone is on the same Wi-Fi as this Mac.")
         if not (scanned or expired) and waited > _LINK_SECONDS:
             expired = True
             print("That code has expired. Run lend again for a new one.")
