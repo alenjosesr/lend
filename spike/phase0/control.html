@@ -1,0 +1,47 @@
+<!doctype html><html lang=en><meta charset=utf-8><meta name=viewport content="width=device-width,initial-scale=1"><title>Lend: iPhone test</title>
+<style>
+:root{--bg:#0a0c0b;--s:#0d110f;--r:#26302a;--ink:#f2f5ec;--t:#d7dccf;--m:#8f9b90;--a:#b6ff4a;--i:#5fe0d2;--w:#ffb547}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--t);font:15px/1.5 Inter,system-ui;padding:24px}
+main{display:grid;grid-template-columns:minmax(0,1fr) 300px;gap:24px;max-width:1040px;margin:auto}
+@media(max-width:760px){main{grid-template-columns:1fr}}
+h1{color:var(--ink);margin:0 auto 20px;max-width:1040px;font:800 28px Archivo,system-ui}h2{font-size:17px;color:var(--ink);margin:0 0 6px}
+section{background:var(--s);border:1px solid var(--r);border-radius:14px;padding:18px;margin-bottom:14px}
+button{font:inherit;color:var(--t);background:#121813;border:1px solid #3a473f;border-radius:9px;padding:7px 13px;margin:4px 6px 4px 0;cursor:pointer}
+button:focus-visible{outline:2px solid var(--a);outline-offset:2px}button[aria-pressed=true]{background:var(--a);color:#0a0c0b;border-color:var(--a)}
+img{background:#fff;border-radius:10px;width:190px;display:block;margin:10px 0}ol{padding-left:20px;margin:8px 0}
+.mono{font:12px/1.7 'JetBrains Mono',Menlo,monospace;color:var(--m);overflow-wrap:anywhere}.vpn{color:var(--i)}#status{color:var(--w)}
+.q{margin-top:10px;border-top:1px solid var(--r);padding-top:10px}
+</style><h1>Lend: iPhone test</h1><main><div>
+<section><h2>1. Connect the phone</h2>Scan with the iPhone camera, on the same Wi-Fi as this Mac, then follow the page.
+<img id=qr src=/qr.png alt="QR code that opens the setup page"><button id=alt>It doesn't open: try the other code</button>
+<div>Phone: <b id=phone>waiting</b></div></section><div id=steps>
+<section><h2>2. Run the test</h2>On the phone's page, press <b>Run the test</b> and keep it open for about a minute and a half. The results appear on the right.</section>
+<section><h2>3. Real use</h2>On the phone, open a site that needs the VPN in Safari. Then use two other apps.
+<div class=q>VPN site opened in Safari? <span data-q=g1safari></span></div>
+<div class=q>Other apps worked? <span data-q=g1apps></span></div></section>
+<section><h2>4. Sleep the Mac</h2>Save your work. Choose Apple menu → Sleep, wait 20 seconds, and open a public website on the phone. Then wake the Mac.
+<div class=q>What happened? <span data-q=g3sleep data-o="fine:Loaded quickly,slow:Slow but loaded,dead:Never loaded"></span></div></section>
+<section><h2>5. Finish</h2>On the phone, set <b>Configure Proxy</b> back to <b>Off</b>. Then tell Claude you're done.</section>
+</div></div><aside><section><h2>Now</h2><div id=status role=status>–</div></section>
+<section><h2>Measured</h2><div id=facts class=mono>Nothing yet</div></section>
+<section><h2>Sites through this Mac</h2><div id=seen class=mono>None yet</div></section>
+<section><h2>Events</h2><div id=events class=mono>None yet</div></section></aside></main>
+<script>
+const $=s=>document.querySelector(s),post=p=>fetch(p,{method:'POST',headers:{'X-Lend':'1'}}).then(tick)
+document.querySelectorAll('[data-q]').forEach(e=>(e.dataset.o||'yes:Yes,no:No').split(',').forEach(o=>{const[v,l]=o.split(':'),b=document.createElement('button')
+b.textContent=l;b.dataset.a=e.dataset.q+'/'+v;b.onclick=()=>post('/answer/'+b.dataset.a);e.append(b)}))
+document.querySelectorAll('[data-mode]').forEach(b=>b.onclick=()=>post('/mode/'+b.dataset.mode))
+document.querySelectorAll('[data-list]').forEach(b=>b.onclick=()=>post('/list/'+b.dataset.list))
+$('#alt').onclick=()=>{$('#qr').src=$('#qr').src.endsWith('/qr.png')?'/qr-ip.png':'/qr.png'}
+const lines=(el,rows)=>{if(!rows.length)return;el.replaceChildren(...rows.map(([t,c])=>{const d=document.createElement('div');d.textContent=t;if(c)d.className=c;return d}))}
+async function tick(){try{const s=await(await fetch('/state')).json()
+const using=s.facts['G1 requests through the Mac']
+$('#phone').textContent=!s.phone?'waiting for a scan':using?'connected, using this Mac':'scanned, but NOT using this Mac yet. Paste the address into Configure Proxy → Automatic, tap Save, then open any website.'
+$('#phone').style.color=using?'var(--a)':'var(--w)';$('#steps').inert=!using;$('#steps').style.opacity=using?1:.35
+$('#status').textContent={normal:'On, working normally',hold:`Holding site A (${s.held} waiting)`,refuse:'Refusing site B',off:`Off, back in ${s.off}s`}[s.mode]+(s.list=='sites'?' · only A and B':'')
+lines($('#facts'),Object.entries({...s.answers,...s.facts}).map(([k,v])=>[k+': '+v]));lines($('#seen'),s.seen.map(([h,v])=>[h+' · '+v,v=='VPN'&&'vpn']));lines($('#events'),s.events.map(e=>[e]))
+document.querySelectorAll('[data-a]').forEach(b=>{const[q,a]=b.dataset.a.split('/');b.setAttribute('aria-pressed',s.answers[q]==a)})
+document.querySelectorAll('[data-mode=hold],[data-mode=refuse],[data-mode=off]').forEach(b=>b.setAttribute('aria-pressed',s.mode==b.dataset.mode))
+}catch{$('#status').textContent='The test tool has stopped'}}
+setInterval(tick,1000);tick()
+</script></html>

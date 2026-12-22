@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" role="img" aria-labelledby="lend-t">
+  <title id="lend-t">Lend: a laptop, drawn as the letter L, holding up a phone</title>
+  <defs>
+    <linearGradient id="lend-tile" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#18211b"/><stop offset="1" stop-color="#0a0c0b"/></linearGradient>
+  </defs>
+  <rect x="8" y="8" width="496" height="496" rx="112" fill="url(#lend-tile)"/>
+  <rect x="9.5" y="9.5" width="493" height="493" rx="110.5" fill="none" stroke="#fff" stroke-opacity=".09" stroke-width="3"/>
+  <!-- a laptop seen from the side is the letter L; a phone stands on it -->
+  <path d="M164 147 V321 A44 44 0 0 0 208 365 H348" fill="none" stroke="#5fe0d2" stroke-width="48" stroke-linecap="round"/>
+  <rect x="218" y="123" width="104" height="188" rx="26" fill="#b6ff4a"/>
+  <path d="M258 149 H282" stroke="#0a0c0b" stroke-width="10" stroke-linecap="round"/>
+</svg>
