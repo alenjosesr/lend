@@ -34,6 +34,9 @@ class Approvals:
             self._answers[ip] = (now, phone)
         return phone
 
+    def network_changed(self) -> None:
+        self._answers.clear()
+
     def allowed(self, ip: str) -> bool:
         return self._find(ip) is not None
 

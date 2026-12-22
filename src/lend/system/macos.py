@@ -4,9 +4,10 @@ import os
 import re
 import subprocess
 import time
-from collections.abc import Iterator
+from collections.abc import Callable, Iterator
 from contextlib import contextmanager
 from ipaddress import ip_interface
+from typing import Any
 
 from lend.policy.addresses import Interface
 
@@ -45,17 +46,27 @@ def parse_route(text: str) -> tuple[str | None, str | None]:
 
 
 class MacSystem:
+    """Answers are remembered briefly, because they're wanted on every connection."""
+
     def __init__(self) -> None:
-        self._interfaces: tuple[float, list[Interface]] = (-10.0, [])
+        self._known: dict[str, tuple[float, Any]] = {}
+        self._router: tuple[str, str] | None = None
+
+    def _remember(self, name: str, seconds: float, ask: Callable[[], Any]) -> Any:
+        now = time.monotonic()
+        when, answer = self._known.get(name, (float("-inf"), None))
+        if now - when >= seconds:
+            answer = ask()
+            self._known[name] = (now, answer)
+        return answer
 
     def interfaces(self) -> list[Interface]:
-        # Asked for on every connection, so remember the answer briefly.
-        now = time.monotonic()
-        if now - self._interfaces[0] > 2:
-            self._interfaces = (now, parse_ifconfig(_run("/sbin/ifconfig")))
-        return self._interfaces[1]
+        return self._remember("interfaces", 1.5, lambda: parse_ifconfig(_run("/sbin/ifconfig")))
 
     def sharing(self) -> Interface | None:
+        return self._remember("sharing", 1.5, self._sharing)
+
+    def _sharing(self) -> Interface | None:
         usable = [
             i
             for i in self.interfaces()
@@ -70,15 +81,29 @@ class MacSystem:
         return parse_arp(_run("/usr/sbin/arp", "-n", ip))
 
     def network_id(self) -> str | None:
+        """The router's hardware address."""
+        return self._remember("network", 1.5, self._network_id)
+
+    def _network_id(self) -> str | None:
         shared = self.sharing()
         if not shared:
             return None
         text = _run("/sbin/route", "-n", "get", "-ifscope", shared.name, "default")
         _, gateway = parse_route(text)
-        return self.hardware_address(gateway) if gateway else None
+        if not gateway:
+            return None
+        address = self.hardware_address(gateway)
+        if address:
+            self._router = (gateway, address)
+        elif self._router and self._router[0] == gateway:
+            # macOS forgets a quiet router now and then. That isn't a change of network.
+            address = self._router[1]
+        return address
 
     def host_name(self) -> str:
-        name = _run("/usr/sbin/scutil", "--get", "LocalHostName").strip()
+        name = self._remember(
+            "name", 30, lambda: _run("/usr/sbin/scutil", "--get", "LocalHostName").strip()
+        )
         return f"{name or 'localhost'}.local"
 
     @contextmanager

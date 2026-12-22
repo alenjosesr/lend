@@ -2,6 +2,7 @@ import sys
 
 import pytest
 
+from lend.system import macos
 from lend.system.macos import MacSystem, parse_arp, parse_ifconfig, parse_route
 
 IFCONFIG = """\
@@ -49,3 +50,25 @@ def test_this_mac_answers():
     assert system.host_name().endswith(".local")
     shared = system.sharing()
     assert shared is None or (shared.address.version == 4 and not shared.is_tunnel)
+
+
+def test_network_is_remembered_while_the_router_is_quiet(monkeypatch):
+    arp = "? (192.0.2.1) at 6a:0:5e:0:53:1 on en0 ifscope [ethernet]"
+    gateway = "192.0.2.1"
+    now = 1000.0
+
+    def run(*command):
+        return {
+            "/sbin/ifconfig": IFCONFIG,
+            "/sbin/route": f"  gateway: {gateway}\n  interface: en0\n",
+            "/usr/sbin/arp": arp,
+        }[command[0]]
+
+    monkeypatch.setattr(macos, "_run", run)
+    monkeypatch.setattr(macos.time, "monotonic", lambda: now)
+    system = MacSystem()
+    assert system.network_id() == "6a:00:5e:00:53:01"
+    arp, now = "? (192.0.2.1) at (incomplete) on en0", now + 60
+    assert system.network_id() == "6a:00:5e:00:53:01"
+    gateway, now = "192.0.2.254", now + 60  # A different network, not a quiet router.
+    assert system.network_id() is None
