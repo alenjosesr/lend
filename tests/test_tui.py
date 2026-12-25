@@ -91,6 +91,13 @@ def screen_test(size=(80, 24), phones=(PHONE,), on=None, settling=0, **status):
     return wrap
 
 
+async def press(pilot, *keys):
+    """Not pilot.press: it waits for an idle moment, and this screen is never idle."""
+    for key in keys:
+        pilot.app.simulate_key(key)
+        await pilot.pause(0.03)
+
+
 async def settle(pilot):
     for _ in range(4):
         await pilot.pause(0.04)
@@ -134,7 +141,7 @@ async def test_allow_a_phone(app, pilot, engine):
     await settle(pilot)
     assert isinstance(app.screen, AskScreen)
     assert "amber-river" in shown(app) and "iPhone" in shown(app)
-    await pilot.press("y")
+    await press(pilot, "y")
     await settle(pilot)
     assert engine.did("decide") == [{**ANSWER, "allow": True}]
     assert not isinstance(app.screen, AskScreen)
@@ -144,7 +151,7 @@ async def test_allow_a_phone(app, pilot, engine):
 async def test_enter_alone_never_allows_a_phone(app, pilot, engine):
     engine.status["pending"] = [ASKED]
     await settle(pilot)
-    await pilot.press("enter")
+    await press(pilot, "enter")
     await settle(pilot)
     assert engine.did("decide") == [{**ANSWER, "allow": False}]
 
@@ -154,7 +161,7 @@ async def test_a_scan_replaces_the_code_with_the_question(app, pilot, engine):
     engine.status["pending"] = [ASKED]
     await settle(pilot)
     assert isinstance(app.screen, AskScreen)
-    await pilot.press("n")
+    await press(pilot, "n")
     await settle(pilot)
     assert not isinstance(app.screen, AskScreen | PairScreen)
 
@@ -171,19 +178,19 @@ async def test_the_question_closes_if_answered_elsewhere(app, pilot, engine):
 @screen_test(on=lambda engine: setattr(engine, "needs_vpn", True))
 async def test_vpn_question_defaults_to_no(app, pilot, engine):
     assert isinstance(app.screen, ConfirmScreen) and "Your VPN is shared." in shown(app)
-    await pilot.press("enter")
+    await press(pilot, "enter")
     await settle(pilot)
     assert "○ Off" in shown(app) and engine.did("on") == [{}]
-    await pilot.press("o")
+    await press(pilot, "o")
     await settle(pilot)
-    await pilot.press("y")
+    await press(pilot, "y")
     await settle(pilot)
     assert engine.did("on")[-1] == {"confirm_vpn": True} and "● On" in shown(app)
 
 
 @screen_test()
 async def test_off_says_what_to_do_on_the_phone(app, pilot, engine):
-    await pilot.press("o")
+    await press(pilot, "o")
     await settle(pilot)
     text = shown(app)
     assert engine.did("off") and "○ Off" in text
@@ -192,26 +199,26 @@ async def test_off_says_what_to_do_on_the_phone(app, pilot, engine):
 
 @screen_test()
 async def test_choose_how_long(app, pilot, engine):
-    await pilot.press("t")
+    await press(pilot, "t")
     await settle(pilot)
     assert isinstance(app.screen, TimeScreen)
     app.screen.query_one(OptionList).highlighted = 0
-    await pilot.press("enter")
+    await press(pilot, "enter")
     await settle(pilot)
     assert engine.did("on")[-1] == {"minutes": 30} and "turns off in 30m" in shown(app)
 
 
 @screen_test()
 async def test_remove_a_phone_asks_first(app, pilot, engine):
-    await pilot.press("x")
+    await press(pilot, "x")
     await settle(pilot)
     assert isinstance(app.screen, ConfirmScreen)
-    await pilot.press("escape")
+    await press(pilot, "escape")
     await settle(pilot)
     assert not engine.did("remove")
-    await pilot.press("x")
+    await press(pilot, "x")
     await settle(pilot)
-    await pilot.press("y")
+    await press(pilot, "y")
     await settle(pilot)
     assert engine.did("remove") == [{"hardware_address": PHONE["hardware_address"]}]
     assert "No phones yet" in shown(app)
@@ -219,7 +226,7 @@ async def test_remove_a_phone_asks_first(app, pilot, engine):
 
 @screen_test(phones=[], on=lambda engine: setattr(engine, "vpn", True), bytes_down=5_300_000)
 async def test_live_numbers(app, pilot, engine):
-    await pilot.press("escape")
+    await press(pilot, "escape")
     engine.phones = [PHONE]
     engine.recent = [["git.example.com", True], ["example.org", False]]
     engine.status |= {"phones": ["iPhone"], "bytes_down": 7_300_000}
@@ -265,14 +272,14 @@ async def test_says_when_macos_keeps_phones_out(app, pilot, engine):
 
 @screen_test()
 async def test_close_leaves_sharing_on(app, pilot, engine):
-    await pilot.press("q")
+    await press(pilot, "q")
     assert not engine.did("off") and app.status["state"] == "on"
 
 
 @screen_test()
 async def test_light_and_dark(app, pilot, engine):
     before = app.current_theme.dark
-    await pilot.press("l")
+    await press(pilot, "l")
     await settle(pilot)
     assert app.current_theme.dark is not before
 
@@ -289,7 +296,7 @@ def test_every_key_works_at_every_size(size):
             for word in ("● On", "This Mac", "iPhone", "on/off", "close"):
                 assert word in text, word
             for key in ("a", "escape", "t", "escape", "x", "escape", "l", "o", "o"):
-                await pilot.press(key)
+                await press(pilot, key)
                 await pilot.pause(0.05)
             assert app.is_running
 
@@ -307,7 +314,7 @@ def test_demo_runs_the_whole_story(monkeypatch):
             while not isinstance(app.screen, AskScreen):
                 await pilot.pause(0.05)
             assert app.screen.focused == app.screen.query_one("#no", Button)
-            await pilot.press("y")
+            await press(pilot, "y")
             while "in use" not in shown(app):
                 await pilot.pause(0.05)
             assert "Demo" in shown(app)
@@ -326,12 +333,12 @@ async def test_a_new_request_from_the_same_phone_is_asked_about_again(app, pilot
 
 @screen_test()
 async def test_a_phone_waits_until_another_question_is_answered(app, pilot, engine):
-    await pilot.press("x")
+    await press(pilot, "x")
     await settle(pilot)
     engine.status["pending"] = [ASKED]
     await settle(pilot)
     assert not isinstance(app.screen, AskScreen)  # Or a "y" meant for this could allow a phone.
-    await pilot.press("escape")
+    await press(pilot, "escape")
     await settle(pilot)
     assert isinstance(app.screen, AskScreen)
 
@@ -352,7 +359,7 @@ async def test_a_yes_meant_for_something_else_never_allows_a_phone(app, pilot, e
     engine.status["pending"] = [ASKED]
     while not isinstance(app.screen, AskScreen):  # noqa: ASYNC110
         await asyncio.sleep(0.005)
-    for _ in range(12):  # A key held down for longer than the wait. pilot.press is too slow.
+    for _ in range(12):  # A key held down for longer than the wait.
         app.simulate_key("y")
         await asyncio.sleep(0.05)
     assert isinstance(app.screen, AskScreen) and not engine.did("decide")
@@ -367,7 +374,7 @@ async def test_a_phone_cannot_be_allowed_when_its_words_are_hidden(app, pilot, e
     engine.status["pending"] = [ASKED]
     await settle(pilot)
     if "amber-river" not in shown(app):
-        await pilot.press("y")
+        await press(pilot, "y")
         await settle(pilot)
         assert not engine.did("decide")
 
@@ -392,7 +399,7 @@ async def test_an_engine_that_does_not_know_watch_is_not_shown_as_off(app, pilot
     )
     await settle(pilot)
     assert "may still be sharing" in " ".join(shown(app).split()) and "● On" not in shown(app)
-    await pilot.press("o")
+    await press(pilot, "o")
     await settle(pilot)
     assert engine.did("off")
 
@@ -400,7 +407,6 @@ async def test_an_engine_that_does_not_know_watch_is_not_shown_as_off(app, pilot
 @screen_test()
 async def test_off_wins_over_an_earlier_on(app, pilot, engine):
     engine.slow["start"] = 0.3
-    # Not with the keys: the test's own key presses wait for the first request to finish.
     app.run_worker(app._turn_on(minutes=30))
     await asyncio.sleep(0.1)
     await app.run_action("power")
@@ -420,14 +426,14 @@ async def test_nothing_is_left_on_screen_when_the_engine_stops(app, pilot, engin
 
 @screen_test()
 async def test_the_timer_never_turns_sharing_on(app, pilot, engine):
-    await pilot.press("t")
+    await press(pilot, "t")
     await settle(pilot)
     engine.status |= {"state": "off", "off_in_seconds": None}
     await settle(pilot)
-    await pilot.press("enter")
+    await press(pilot, "enter")
     await settle(pilot)
     assert engine.did("on") == [{}]
-    await pilot.press("t")
+    await press(pilot, "t")
     await settle(pilot)
     assert not isinstance(app.screen, TimeScreen)
 
