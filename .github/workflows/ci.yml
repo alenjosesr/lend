@@ -32,8 +32,12 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [macos-latest, ubuntu-latest]
-        python: ["3.11", "3.13"]
+        # One Mac only: GitHub has few, and they can queue for minutes. Linux covers the
+        # Python versions. scripts/release.py needs a job with "macos" in its name.
+        include:
+          - { os: macos-latest, python: "3.13" }
+          - { os: ubuntu-latest, python: "3.11" }
+          - { os: ubuntu-latest, python: "3.13" }
     runs-on: ${{ matrix.os }}
     timeout-minutes: 10
     steps:
@@ -62,7 +66,7 @@ jobs:
         run: LEND_E2E_TOOL=docker uv run --frozen tests/e2e/run.py
 
   build:
-    runs-on: macos-latest
+    runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
