@@ -1,4 +1,5 @@
 import asyncio
+import time
 
 import pytest
 from textual.widgets import Button, OptionList
@@ -21,17 +22,18 @@ class FakeEngine:
             "state": "off", "problem": None, "address": None, "off_in_seconds": None,
             "phones": [], "pending": [], "bytes_down": 0, "bytes_up": 0, **status,
         }  # fmt: skip
-        self.vpn, self.recent = False, []
+        self.vpn, self.recent, self.slow = False, [], {}
         self.phones, self.asked = [PHONE], []
         self.needs_vpn, self.error, self.broken, self.answers = False, None, None, True
 
     def start(self):
-        pass
+        time.sleep(self.slow.get("start", 0))
 
     def reachable(self, ip, port):
         return self.answers
 
     def call(self, action, **values):
+        time.sleep(self.slow.get(action, 0))
         self.asked.append((action, values))
         if self.broken:
             raise self.broken
@@ -63,11 +65,13 @@ class FakeEngine:
         return [values for name, values in self.asked if name == action]
 
 
-def screen_test(size=(80, 24), phones=(PHONE,), on=None, **status):
+def screen_test(size=(80, 24), phones=(PHONE,), on=None, settling=0, **status):
     """Runs the test against the real screen, drawn off-screen."""
 
     def wrap(test):
         def run(monkeypatch):
+            monkeypatch.setattr(AskScreen, "settle_seconds", settling)
+
             async def go():
                 engine = FakeEngine(**status)
                 engine.phones = list(phones)
@@ -292,7 +296,9 @@ def test_every_key_works_at_every_size(size):
     asyncio.run(go())
 
 
-def test_demo_runs_the_whole_story():
+def test_demo_runs_the_whole_story(monkeypatch):
+    monkeypatch.setattr(AskScreen, "settle_seconds", 0)
+
     async def go():
         demo = DemoEngine(speed=200)
         app = LendApp(demo, demo=True)
@@ -339,3 +345,109 @@ async def test_a_tiny_window_still_shows_the_state_and_keys(app, pilot, engine):
 async def test_a_window_too_small_for_the_code_says_so(app, pilot, engine):
     assert not app.screen.query_one("#code").display
     assert "bigger" in shown(app)
+
+
+@screen_test(settling=0.3)
+async def test_a_yes_meant_for_something_else_never_allows_a_phone(app, pilot, engine):
+    engine.status["pending"] = [ASKED]
+    while not isinstance(app.screen, AskScreen):  # noqa: ASYNC110
+        await asyncio.sleep(0.005)
+    for _ in range(12):  # A key held down for longer than the wait. pilot.press is too slow.
+        app.simulate_key("y")
+        await asyncio.sleep(0.05)
+    assert isinstance(app.screen, AskScreen) and not engine.did("decide")
+    await asyncio.sleep(0.4)
+    app.simulate_key("y")
+    await settle(pilot)
+    assert engine.did("decide")[0]["allow"] is True
+
+
+@screen_test(size=(30, 8))
+async def test_a_phone_cannot_be_allowed_when_its_words_are_hidden(app, pilot, engine):
+    engine.status["pending"] = [ASKED]
+    await settle(pilot)
+    if "amber-river" not in shown(app):
+        await pilot.press("y")
+        await settle(pilot)
+        assert not engine.did("decide")
+
+
+@screen_test(size=(40, 10))
+async def test_a_small_window_shows_the_words_and_the_buttons(app, pilot, engine):
+    engine.status["pending"] = [ASKED]
+    await settle(pilot)
+    assert all(word in shown(app) for word in ("amber-river", "Allow", "Block"))
+
+
+@screen_test(on=lambda engine: engine.slow.update(on=0.5))
+async def test_never_says_off_before_it_knows(app, pilot, engine):
+    assert "○ Off" not in shown(app) and app.status["state"] != "off"
+
+
+@screen_test()
+async def test_an_engine_that_does_not_know_watch_is_not_shown_as_off(app, pilot, engine):
+    answer = engine.call
+    engine.call = lambda action, **values: (
+        {"ok": False, "error": "?"} if action == "watch" else answer(action, **values)
+    )
+    await settle(pilot)
+    assert "may still be sharing" in " ".join(shown(app).split()) and "● On" not in shown(app)
+    await pilot.press("o")
+    await settle(pilot)
+    assert engine.did("off")
+
+
+@screen_test()
+async def test_off_wins_over_an_earlier_on(app, pilot, engine):
+    engine.slow["start"] = 0.3
+    # Not with the keys: the test's own key presses wait for the first request to finish.
+    app.run_worker(app._turn_on(minutes=30))
+    await asyncio.sleep(0.1)
+    await app.run_action("power")
+    await pilot.pause(0.6)
+    assert engine.status["state"] == "off" and "○ Off" in shown(app)
+
+
+@screen_test(on=lambda engine: setattr(engine, "vpn", True))
+async def test_nothing_is_left_on_screen_when_the_engine_stops(app, pilot, engine):
+    engine.recent = [["git.example.com", True]]
+    await settle(pilot)
+    assert "git.example.com" in shown(app)
+    engine.broken = control.NotRunning()
+    await settle(pilot)
+    assert "git.example.com" not in shown(app) and "VPN" not in shown(app)
+
+
+@screen_test()
+async def test_the_timer_never_turns_sharing_on(app, pilot, engine):
+    await pilot.press("t")
+    await settle(pilot)
+    engine.status |= {"state": "off", "off_in_seconds": None}
+    await settle(pilot)
+    await pilot.press("enter")
+    await settle(pilot)
+    assert engine.did("on") == [{}]
+    await pilot.press("t")
+    await settle(pilot)
+    assert not isinstance(app.screen, TimeScreen)
+
+
+def test_closing_at_any_moment_is_quiet(monkeypatch):
+    monkeypatch.setattr(AskScreen, "settle_seconds", 0)
+
+    async def go(wait):
+        engine = FakeEngine(pending=[ASKED] if wait % 2 else [])
+        engine.phones, engine.slow = [], {"watch": 0.01, "token": 0.01}
+        app = LendApp(engine)
+        app.refresh_seconds = 0.001
+        async with app.run_test(size=(80, 24)) as pilot:
+            await pilot.pause(wait * 0.007)
+
+    for wait in range(20):
+        asyncio.run(go(wait))
+
+
+def test_a_warning_before_the_code_is_drawn_waits_for_it():
+    screen = PairScreen({"url": "http://my-mac.local/s/a", "ip_url": "http://192.0.2.10/s/a"})
+    screen.warn("Phones can't reach this Mac yet.")
+    assert screen.warning

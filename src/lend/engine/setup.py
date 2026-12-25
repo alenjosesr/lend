@@ -85,6 +85,10 @@ class Setup:
             link.opened_by = Pending(ip, _kind(user_agent), words)
         return link.opened_by
 
+    def forget(self) -> None:
+        """An address can pass to another device, so no question may outlive its session."""
+        self._links.clear()
+
     def pending(self) -> list[Pending]:
         found = [k.opened_by for k in self._links if k.opened_by]
         return [p for p in dict.fromkeys(found) if p.state == "waiting"]

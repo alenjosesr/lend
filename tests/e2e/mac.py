@@ -84,6 +84,7 @@ def screen() -> None:
     wait(lambda: "wants to connect" in text(), "a phone asked")
     words = Path("/tmp/words")
     wait(lambda: words.exists() and words.read_text() in text(), "showed the phone's own words")
+    time.sleep(1)  # A yes counts only once the question has been there for a moment.
     os.write(terminal, b"y")
     wait(lambda: "in use" in text(), "showed the phone in use")
     wait(lambda: "work.test" in text(), "listed the work site")

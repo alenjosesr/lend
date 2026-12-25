@@ -159,10 +159,12 @@ class Engine:
         self._on, self._off_at = False, None
         self._proxy.sharing = False
         self.approvals.end_session()
+        self.setup.forget()
         self._awake.close()
 
     def _network_changed(self) -> None:
         self.approvals.network_changed()
+        self.setup.forget()
         self._proxy.drop_unapproved()
 
     async def _close(self) -> None:

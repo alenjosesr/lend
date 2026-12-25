@@ -5,6 +5,7 @@ Sharing happens in the engine, a separate program, so closing this screen change
 
 import asyncio
 import time
+from collections.abc import Coroutine
 from typing import Any, Protocol
 
 from rich.text import Text
@@ -23,11 +24,13 @@ OFF = {
     "state": "off", "problem": None, "address": None, "off_in_seconds": None,
     "phones": [], "pending": [], "bytes_down": 0, "bytes_up": 0,
 }  # fmt: skip
+STOPPED = {"status": OFF, "phones": [], "recent": [], "vpn": False, "listening": None}
 UNREACHABLE = (
     "Phones can't reach this Mac yet. If macOS asks whether Python may accept incoming "
     "connections, choose Allow."
 )
 NOT_ANSWERING = "Lend isn't answering, so it may still be sharing. Trying again."
+REFUSED = "Lend can't say what it's doing, so it may still be sharing. To stop it: lend quit"
 PHONE_OFF = "On your phone, set Configure Proxy to Off. Until then, its pages may not load."
 
 
@@ -92,13 +95,14 @@ class LendApp(App[None]):
         self._phone_list.border_title = "Phones"
         self._vpn = False
         self._drawn: list[Text] | None = None
-        self.status: dict = dict(OFF)
+        self.status: dict = {**OFF, "state": "starting"}
         self.phones: list[dict] = []
         self.answering = True  # False when the state isn't known.
+        self._doubt = NOT_ANSWERING
         self._error: str | None = None
         self._reachable = True
         self._listening: list | None = None
-        self._changing = False
+        self._changing = asyncio.Lock()  # On and off happen in the order they were asked for.
         self._before: tuple[float, int] | None = None
 
     def compose(self) -> ComposeResult:
@@ -114,8 +118,23 @@ class LendApp(App[None]):
         if self.demo:
             self._sharing.border_subtitle = "Demo: nothing is shared"
         self._draw()
-        self.run_worker(self._run())
-        self.run_worker(self._check_reachable())
+        self._work(self._run())
+        self._work(self._check_reachable())
+
+    def _work(self, job: Coroutine[Any, Any, None]) -> None:
+        """Runs a job beside the screen. One that's overtaken by closing just ends."""
+
+        async def run() -> None:
+            try:
+                await job
+            except Exception:
+                if not self._is_closing():
+                    raise
+
+        self.run_worker(run())
+
+    def _is_closing(self) -> bool:
+        return self._exit or self._closing or self._closed or not self.screen_stack
 
     # The engine
 
@@ -124,10 +143,11 @@ class LendApp(App[None]):
         try:
             reply = await asyncio.to_thread(self.engine.call, action, **values)
         except control.NotRunning:
-            self.answering, self.status, self._listening = True, dict(OFF), None
+            self.answering = True
+            self._see(STOPPED)
             return None
         except control.NotAnswering:
-            self.answering = False
+            self.answering, self._doubt = False, NOT_ANSWERING
             return None
         self.answering = True
         return reply
@@ -136,9 +156,7 @@ class LendApp(App[None]):
         await self._turn_on(**self._values)
         first = True
         while True:
-            seen = await self._ask("watch")
-            if seen and seen["ok"]:
-                self._see(seen)
+            if await self._watch():
                 if first and self.status["state"] == "on":
                     first = False
                     if not self.phones and len(self.screen_stack) == 1:
@@ -148,8 +166,19 @@ class LendApp(App[None]):
             await self._renew_code()
             await asyncio.sleep(self.refresh_seconds)
 
+    async def _watch(self) -> bool:
+        seen = await self._ask("watch")
+        if self._is_closing():
+            return False
+        if seen and seen["ok"]:
+            self._see(seen)
+            return True
+        if seen:  # Perhaps the engine is from another version. What it's doing isn't known.
+            self.answering, self._doubt = False, REFUSED
+        return False
+
     def _see(self, seen: dict) -> None:
-        self.status, self.phones = seen["status"], seen["phones"]
+        self.status, self.phones = dict(seen["status"]), seen["phones"]
         self._listening = seen["listening"]
         now, down = time.monotonic(), self.status["bytes_down"]
         speed = 0.0
@@ -167,36 +196,33 @@ class LendApp(App[None]):
         self._vpn = seen["vpn"]
 
     async def _turn_on(self, **values: Any) -> None:
-        if self._changing:
-            return
-        self._changing = True
-        try:
+        reply = None
+        async with self._changing:
             try:
                 await asyncio.to_thread(self.engine.start)
+                reply = await self._ask("on", **values)
+                fine = not reply or reply["ok"] or reply.get("needs")
+                self._error = None if fine else reply["error"]
             except control.CouldNotStart as error:
                 self._error = str(error)
-                return
-            reply = await self._ask("on", **values)
-            if reply is None:
-                return
-            if reply.get("needs") == "vpn":
+            await self._watch()
+        self._draw()
+        if reply and reply.get("needs") == "vpn" and not self._is_closing():
 
-                def answered(yes: bool | None) -> None:
-                    if yes:
-                        self.run_worker(self._turn_on(confirm_vpn=True, **values))
+            def answered(yes: bool | None) -> None:
+                if yes:
+                    self._work(self._turn_on(confirm_vpn=True, **values))
 
-                question = Text(f"{reply['error']}\n\nShare this Mac's VPN?")
-                self.push_screen(ConfirmScreen("Your VPN", question, "Share it"), answered)
-                return
-            self._error = None if reply["ok"] else reply["error"]
-        finally:
-            self._changing = False
-            await self._look()
+            question = Text(f"{reply['error']}\n\nShare this Mac's VPN?")
+            self.push_screen(ConfirmScreen("Your VPN", question, "Share it"), answered)
 
-    async def _look(self) -> None:
-        seen = await self._ask("watch")
-        if seen and seen["ok"]:
-            self._see(seen)
+    async def _turn_off(self) -> None:
+        async with self._changing:
+            reply = await self._ask("off")
+            if reply is None and not self.answering:
+                self._say(NOT_ANSWERING, "error")
+            self._error = None
+            await self._watch()
         self._draw()
 
     async def _check_reachable(self) -> None:
@@ -212,14 +238,16 @@ class LendApp(App[None]):
     # What is shown
 
     def _draw(self) -> None:
-        if not self._state.is_mounted or self._exit:
+        if not self._state.is_mounted or self._is_closing():
             return
         look = self.theme_variables
         state, seconds = self.status["state"], self.status["off_in_seconds"]
         note = right = ""
         warn = True
         if not self.answering:
-            left, note = Text("? Not answering", look["warning"]), NOT_ANSWERING
+            left, note = Text("? Not answering", look["warning"]), self._doubt
+        elif state == "starting":
+            left = Text("Starting", look["muted"])
         elif state == "off":
             left, note = Text("○ Off", f"bold {look['muted']}"), self._error or PHONE_OFF
             right = "press o to turn on"
@@ -275,7 +303,7 @@ class LendApp(App[None]):
     def _ask_about(self, phone: dict) -> None:
         def answered(allow: bool | None) -> None:
             if allow is not None:
-                self.run_worker(self._decide(phone, allow))
+                self._work(self._decide(phone, allow))
 
         look = self.theme_variables
         style = f"bold {look['on-accent']} on {look['warning']}"
@@ -328,27 +356,27 @@ class LendApp(App[None]):
         mine = {"add", "power", "time", "remove"}
         return not (action in mine and len(self.screen_stack) > 1)
 
-    async def action_add(self) -> None:
-        if self.status["state"] != "on":
-            return self._say("Turn Lend on first. Press o.", "warning")
-        await self._pair()
+    def _is_on(self) -> bool:
+        if self.status["state"] in ("on", "problem"):
+            return True
+        self._say("Turn Lend on first. Press o.", "warning")
+        return False
 
-    async def action_power(self) -> None:
-        if self.status["state"] == "off" and self.answering:
-            self.run_worker(self._turn_on())
-            return
-        reply = await self._ask("off")
-        if reply is None and not self.answering:
-            self._say(NOT_ANSWERING, "error")
-        self._error = None
-        await self._look()
+    def action_add(self) -> None:
+        if self._is_on():
+            self._work(self._pair())
+
+    def action_power(self) -> None:
+        off = self.status["state"] == "off" and self.answering
+        self._work(self._turn_on() if off else self._turn_off())
 
     def action_time(self) -> None:
         def chosen(values: dict | None) -> None:
-            if values:
-                self.run_worker(self._turn_on(**values))
+            if values and self._is_on():  # It may have turned off meanwhile.
+                self._work(self._turn_on(**values))
 
-        self.push_screen(TimeScreen(), chosen)
+        if self._is_on():
+            self.push_screen(TimeScreen(), chosen)
 
     def action_remove(self) -> None:
         at = self._phone_list.highlighted
@@ -358,7 +386,7 @@ class LendApp(App[None]):
 
         def answered(yes: bool | None) -> None:
             if yes:
-                self.run_worker(self._remove(phone))
+                self._work(self._remove(phone))
 
         question = Text(f"Stop {phone['name']} from using this Mac's connection?")
         self.push_screen(ConfirmScreen("Remove a phone", question, "Remove"), answered)
@@ -369,7 +397,8 @@ class LendApp(App[None]):
             self._say(f"{phone['name']} can no longer connect.")
         else:
             self._say(f"{phone['name']} wasn't removed. Try again.", "error")
-        await self._look()
+        await self._watch()
+        self._draw()
 
     def action_light(self) -> None:
         self.theme = LIGHT.name if self.current_theme.dark else DARK.name

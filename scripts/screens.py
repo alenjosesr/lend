@@ -33,6 +33,9 @@ async def until(pilot, ready) -> None:
     await pilot.pause(0.2)
 
 
+AskScreen.settle_seconds = 0  # Nobody is typing.
+
+
 async def draw(light: bool) -> tuple[dict[str, str], list[tuple[str, int]]]:
     """The still screens by name, and the frames of the animation with their milliseconds."""
     random.seed(7)

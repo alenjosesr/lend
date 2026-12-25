@@ -51,6 +51,10 @@ Button {
 }
 Button:focus { background: $accent; color: $on-accent; text-style: bold; }
 .-tiny .box { padding: 0 1; }
+.-tiny .box VerticalScroll { max-height: 3; }
+.-tiny .box Horizontal { margin-top: 0; }
+#words { height: 1; }
+.-short #words, .-tall #words { margin-bottom: 1; }
 
 #pair { width: auto; max-width: 78; height: auto; max-height: 100%; background: $surface; }
 #code { color: #000000; background: #ffffff; }

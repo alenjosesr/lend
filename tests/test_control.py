@@ -259,3 +259,35 @@ async def test_a_yes_counts_only_for_the_words_that_were_shown(folder, system):
         assert not wrong["ok"] and not (await ask("phones"))["phones"]
         right = await ask("decide", ip=asked["ip"], words=asked["words"], allow=True)
         assert right["ok"] and (await ask("phones"))["phones"]
+
+
+@async_test
+async def test_an_unanswered_phone_is_forgotten_when_turned_off(folder, system):
+    async with running(folder, system) as ask:
+        await ask("on")
+        await scan(ask)
+        [asked] = (await ask("status"))["status"]["pending"]
+        await ask("off")
+        assert (await ask("status"))["status"]["pending"] == []
+        reply = await ask("decide", ip=asked["ip"], words=asked["words"], allow=True)
+        assert not reply["ok"] and not (await ask("phones"))["phones"]
+
+
+@async_test
+async def test_an_unanswered_phone_is_forgotten_on_another_network(folder, system, monkeypatch):
+    monkeypatch.setattr(control, "_TICK_SECONDS", 0.02)
+    async with running(folder, system) as ask:
+        await ask("on")
+        await scan(ask)
+        system.network = "router-2"
+        await asyncio.sleep(0.2)
+        assert (await ask("status"))["status"]["pending"] == []
+
+
+def test_an_engine_that_cannot_be_started_is_explained(folder, monkeypatch):
+    def refuse(*_, **__):
+        raise OSError("no room")
+
+    monkeypatch.setattr(control.subprocess, "Popen", refuse)
+    with pytest.raises(control.CouldNotStart):
+        control.ensure_running(folder)

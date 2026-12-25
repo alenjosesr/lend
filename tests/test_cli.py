@@ -283,3 +283,47 @@ def test_asks_the_terminal_whether_it_is_light(answer, light, monkeypatch):
     finally:
         os.close(outer)
         os.close(inner)
+
+
+def test_a_yes_typed_before_the_question_does_not_count(monkeypatch):
+    outer, inner = pty.openpty()
+    flushed = []
+    monkeypatch.setattr(cli.sys, "stdin", SimpleNamespace(fileno=lambda: inner))
+    monkeypatch.setattr("builtins.input", lambda _: flushed.append(typed_ahead(inner)) or "")
+    os.write(outer, b"y\n")
+    try:
+        cli._yes("Allow?")
+        assert flushed == [False]
+    finally:
+        os.close(outer)
+        os.close(inner)
+
+
+def typed_ahead(terminal):
+    return bool(cli.select.select([terminal], [], [], 0.1)[0])
+
+
+def close_the_screen(monkeypatch):
+    """Opens the screen, which closes at once without having learned anything."""
+    monkeypatch.setattr("lend.tui.app.LendApp.run", lambda self: None)
+    monkeypatch.setattr(cli, "_light_terminal", lambda: False)
+    monkeypatch.setattr(cli, "_reduce_motion", lambda: False)
+    return cli._screen({})
+
+
+def test_closing_the_screen_asks_what_is_true(engine, monkeypatch, capsys):
+    engine.statuses = [{}]
+    assert close_the_screen(monkeypatch) == 0
+    assert "Still sharing. Turns off in 1h 42m." in capsys.readouterr().out
+    engine.running = False
+    assert close_the_screen(monkeypatch) == 0
+    assert "Lend is off." in capsys.readouterr().out
+
+
+def test_closing_the_screen_when_the_engine_is_silent(engine, monkeypatch, capsys):
+    def silent(folder, action, **values):
+        raise control.NotAnswering
+
+    monkeypatch.setattr(control, "call", silent)
+    assert close_the_screen(monkeypatch) == 1
+    assert "may still be sharing" in capsys.readouterr().err

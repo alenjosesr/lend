@@ -20,6 +20,7 @@ _NEW_CODE_SECONDS = 240  # A link works for 300.
 class ConfirmScreen(ModalScreen[bool | None]):
     """A yes or no question. "No" is always the one that Enter picks first."""
 
+    AUTO_FOCUS = "#no"
     BINDINGS = [
         Binding("y", "answer(True)", "Yes"),
         Binding("n,escape", "answer(False)", "No"),
@@ -33,21 +34,27 @@ class ConfirmScreen(ModalScreen[bool | None]):
     def compose(self) -> ComposeResult:
         with Vertical(classes="box") as box:
             box.border_title = self._title
+            yield from self.first()
             with VerticalScroll(can_focus=False):
                 yield Static(self._question, markup=False)
             with Horizontal():
                 yield Button(f"{self._yes} (y)", id="yes")
                 yield Button(f"{self._no} (n)", id="no")
 
-    def on_mount(self) -> None:
-        self.query_one("#no").focus()
+    def first(self) -> ComposeResult:
+        """What must be seen even when the rest doesn't fit."""
+        yield from ()
+
+    def may_say_yes(self) -> bool:
+        return True
 
     @on(Button.Pressed)
     def _pressed(self, event: Button.Pressed) -> None:
-        self.dismiss(event.button.id == "yes")
+        self.action_answer(event.button.id == "yes")
 
     def action_answer(self, yes: bool) -> None:
-        self.dismiss(yes)
+        if not yes or self.may_say_yes():
+            self.dismiss(yes)
 
     def action_other(self) -> None:
         self.focus_next()
@@ -56,16 +63,29 @@ class ConfirmScreen(ModalScreen[bool | None]):
 class AskScreen(ConfirmScreen):
     """A phone wants to connect."""
 
+    settle_seconds = 0.7
+
     def __init__(self, asked: dict, words_style: str) -> None:
         self.asked = asked
+        self._words = Static(Text(f"  {asked['words']}  ", words_style), id="words")
+        self._settled_at = time.monotonic() + self.settle_seconds
         question = Text.assemble(
             f"An {asked['kind']}" if asked["kind"][0] in "iA" else "A phone",
             " on this Wi-Fi wants to use this Mac's connection.\n\n"
-            "Does the phone show these two words?\n\n",
-            (f"  {asked['words']}  ", words_style),
-            "\n\nIf not, choose Block.",
+            "Does the phone show the two words above? If not, choose Block.",
         )
         super().__init__("A phone wants to connect", question, "Allow", "Block")
+
+    def first(self) -> ComposeResult:
+        yield self._words
+
+    def may_say_yes(self) -> bool:
+        """Not to words that can't be seen, or with a key that was pressed for something else."""
+        now, before = time.monotonic(), self._settled_at
+        if now < before:
+            self._settled_at = now + self.settle_seconds  # A held key keeps on being pressed.
+            return False
+        return bool(self._words.size) and self.region.contains_region(self._words.region)
 
 
 class TimeScreen(ModalScreen[dict | None]):
@@ -80,7 +100,8 @@ class TimeScreen(ModalScreen[dict | None]):
             yield Static("↑↓ choose   enter confirm   esc cancel", classes="hint")
 
     def on_mount(self) -> None:
-        self.query_one(OptionList).highlighted = 1
+        for times in self.query(OptionList):  # None, if Lend is closing right now.
+            times.highlighted = 1
 
     @on(OptionList.OptionSelected)
     def _chosen(self, event: OptionList.OptionSelected) -> None:
@@ -127,6 +148,8 @@ class PairScreen(ModalScreen[None]):
             self._draw()
 
     def _draw(self) -> None:
+        if not self.query("#steps"):
+            return  # Drawn when it's ready.
         code = self.query_one("#code", Static)
         width, height = len(self.code[0]), len(self.code)
         code.display = self.app.size.width >= width + 12 and self.app.size.height >= height

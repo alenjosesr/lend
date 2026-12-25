@@ -1,13 +1,16 @@
 """The `lend` command."""
 
 import argparse
+import contextlib
 import json
 import os
 import re
 import select
 import subprocess
 import sys
+import termios
 import time
+import tty
 from urllib.parse import SplitResult, urlsplit
 
 from lend import __version__, control, qr, words
@@ -23,6 +26,9 @@ def _is_terminal() -> bool:
 
 
 def _yes(question: str) -> bool:
+    with contextlib.suppress(OSError, ValueError, termios.error):
+        # An answer typed before the question was about something else.
+        termios.tcflush(sys.stdin.fileno(), termios.TCIFLUSH)
     return input(f"{question} [y/N] ").strip().lower() in ("y", "yes")
 
 
@@ -70,9 +76,6 @@ def _code(text: str) -> list[str]:
 
 def _light_terminal() -> bool:
     """Asks the terminal for its background colour. Dark if it doesn't say."""
-    import termios
-    import tty
-
     here = sys.stdin.fileno()
     before = termios.tcgetattr(here)
     answer = b""
@@ -114,12 +117,18 @@ def _screen(values: dict, demo: bool = False) -> int:
         return app.return_code
     if demo:
         print("That was a demo. Nothing was shared. For real: lend")
-    elif not app.answering:
+        return 0
+    # Asked now, because the screen can close before it hears what became of its last request.
+    try:
+        status = _ask("status")["status"]
+    except control.NotRunning:
+        status = {"state": "off"}
+    except (control.NotAnswering, _Refused):
         return _fail("Lend isn't answering, so it may still be sharing. To check: lend status")
-    elif app.status["state"] == "off":
+    if status["state"] == "off":
         print("Lend is off. If pages don't load on your phone, set Configure Proxy to Off.")
     else:
-        print(f"Still sharing. {_time_left(app.status)} To stop now: lend off")
+        print(f"Still sharing. {_time_left(status)} To stop now: lend off")
     return 0
 
 

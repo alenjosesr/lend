@@ -96,14 +96,17 @@ def ensure_running(folder: Path) -> None:
             return
         # One that has exited lost a race with another command, or with an engine shutting down.
         if process is None or process.poll() is not None:
-            process = subprocess.Popen(
-                [sys.executable, "-m", "lend", "engine"],
-                stdin=subprocess.DEVNULL,
-                stdout=subprocess.DEVNULL,
-                stderr=subprocess.DEVNULL,
-                cwd="/",
-                start_new_session=True,
-            )
+            try:
+                process = subprocess.Popen(
+                    [sys.executable, "-m", "lend", "engine"],
+                    stdin=subprocess.DEVNULL,
+                    stdout=subprocess.DEVNULL,
+                    stderr=subprocess.DEVNULL,
+                    cwd="/",
+                    start_new_session=True,
+                )
+            except OSError as error:
+                raise CouldNotStart(f"Lend couldn't start: {error.strerror or error}") from error
         time.sleep(0.1)
     raise CouldNotStart(f"Lend couldn't start. Details are in {folder / 'engine.log'}")
 
