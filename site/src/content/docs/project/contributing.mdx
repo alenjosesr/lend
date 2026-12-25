@@ -68,5 +68,9 @@ Contributors don't need to change the version or push tags.
 3. Push the tag: `git tag v0.2.0 && git push origin v0.2.0`
 </Steps>
 
-GitHub then tests, builds, creates the release page and publishes to PyPI. A tag that
-doesn't match the version, or has no changelog section, stops the release.
+GitHub then tests, builds, creates the release page and publishes to PyPI. This runs on
+Linux, which starts sooner than a Mac. These stop the release:
+
+- The checks on `main` didn't pass for the same commit, on a Mac too. If they're still
+  running, the release waits for them.
+- The tag doesn't match the version, or the version has no changelog section.
