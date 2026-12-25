@@ -41,6 +41,11 @@ class ConfirmScreen(ModalScreen[bool | None]):
                 yield Button(f"{self._yes} (y)", id="yes")
                 yield Button(f"{self._no} (n)", id="no")
 
+    def on_mount(self) -> None:
+        # AUTO_FOCUS does nothing while another window is active.
+        for button in self.query("#no"):  # None, if Lend is closing right now.
+            button.focus()
+
     def first(self) -> ComposeResult:
         """What must be seen even when the rest doesn't fit."""
         yield from ()

@@ -2,6 +2,7 @@ import asyncio
 import time
 
 import pytest
+from textual import events
 from textual.widgets import Button, OptionList
 
 from lend import control
@@ -313,6 +314,8 @@ def test_demo_runs_the_whole_story(monkeypatch):
         async with asyncio.timeout(15), app.run_test(size=(80, 24)) as pilot:
             while not isinstance(app.screen, AskScreen):
                 await pilot.pause(0.05)
+            while app.screen.focused is None:  # The question is still being drawn.
+                await pilot.pause(0.02)
             assert app.screen.focused == app.screen.query_one("#no", Button)
             await press(pilot, "y")
             while "in use" not in shown(app):
@@ -457,3 +460,17 @@ def test_a_warning_before_the_code_is_drawn_waits_for_it():
     screen = PairScreen({"url": "http://my-mac.local/s/a", "ip_url": "http://192.0.2.10/s/a"})
     screen.warn("Phones can't reach this Mac yet.")
     assert screen.warning
+
+
+@screen_test()
+async def test_enter_blocks_a_phone_that_asked_while_another_window_was_active(app, pilot, engine):
+    app.post_message(events.AppBlur())
+    engine.status["pending"] = [ASKED]
+    while not isinstance(app.screen, AskScreen):
+        await pilot.pause(0.02)
+    app.post_message(events.AppFocus())
+    await settle(pilot)
+    assert app.screen.focused == app.screen.query_one("#no", Button)
+    await press(pilot, "enter")
+    await settle(pilot)
+    assert engine.did("decide") == [{**ANSWER, "allow": False}]
