@@ -11,7 +11,7 @@
 
 <p align="center">
   <a href="https://github.com/alenjosesr/lend/actions/workflows/ci.yml"><img src="https://github.com/alenjosesr/lend/actions/workflows/ci.yml/badge.svg" alt="CI"></a>
-  <a href="https://pypi.org/project/lend/"><img src="https://img.shields.io/pypi/v/lend?color=b6ff4a&label=pypi" alt="Version on PyPI"></a>
+  <a href="https://pypi.org/project/lend/"><img src="https://img.shields.io/pypi/v/lend?color=b6ff4a&label=pypi&cacheSeconds=3600" alt="Version on PyPI"></a>
   <a href="https://alenjosesr.github.io/lend/"><img src="https://img.shields.io/badge/docs-alenjosesr.github.io%2Flend-b6ff4a" alt="Documentation"></a>
   <img src="https://img.shields.io/badge/macOS-5fe0d2?logo=apple&logoColor=0a0c0b" alt="For macOS">
   <img src="https://img.shields.io/badge/python-3.11%2B-5fe0d2?logo=python&logoColor=0a0c0b" alt="Python 3.11 or newer">

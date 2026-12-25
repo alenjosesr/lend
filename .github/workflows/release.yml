@@ -1,6 +1,8 @@
 name: Release
 
 # Push a tag like v0.1.0 and this builds, checks and publishes the release.
+# It runs on Linux, because the package is plain Python. The Mac tests must already have
+# passed on the same commit on main: the first step waits for them, or stops the release.
 on:
   push:
     tags: ["v*.*.*"]
@@ -14,8 +16,11 @@ concurrency:
 
 jobs:
   build:
-    runs-on: macos-latest
-    timeout-minutes: 10
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    permissions:
+      contents: read
+      actions: read # to see whether CI passed
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -27,6 +32,11 @@ jobs:
         env:
           TAG: ${{ github.ref_name }}
         run: uv run --frozen python scripts/release.py check "${TAG#v}"
+      - name: CI passed on this commit, on a Mac too
+        env:
+          GH_TOKEN: ${{ github.token }}
+          COMMIT: ${{ github.sha }}
+        run: uv run --frozen python scripts/release.py tested "$COMMIT"
       - name: Tests, in parallel
         run: uv run --frozen pytest -n auto
       - run: uv build
