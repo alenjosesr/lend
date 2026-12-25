@@ -188,7 +188,7 @@ An early release, tested on one iPhone. **Android is untested.**
   you scan again after Lend turns off, the Mac sleeps or the network changes.
 
 Next: pausing when the VPN drops, choosing which sites use the Mac, a browser page,
-Homebrew and Linux. [Roadmap](https://alenjosesr.github.io/lend/project/roadmap/)
+Homebrew, Linux and Windows. [Roadmap](https://alenjosesr.github.io/lend/project/roadmap/)
 
 <a id="stop-and-undo"></a>
 

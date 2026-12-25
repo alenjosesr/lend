@@ -13,7 +13,24 @@ description: "What is done and what comes next."
 | Planned | A browser page, `lend --web` |
 | Planned | Homebrew |
 | Planned | Linux |
-| Planned | A menu bar app |
+| Planned | Windows |
+| Planned | A menu bar app, for the Mac |
+
+## Linux and Windows
+
+Lend works on macOS only today. The plan is one package for all three systems, Linux first.
+
+| Step | What changes |
+|---|---|
+| Prepare | `lend --demo` runs on all three, with a clear message where sharing isn't ready |
+| Linux | Experimental first. Supported once a real Linux computer, VPN and phone have worked |
+| Windows | First a check of how Windows shows VPNs and its firewall, then the same two stages |
+
+Pausing when the VPN drops and turning off cleanly come first, because they affect everyone
+who uses Lend today. Details:
+[Lend on Linux and Windows](https://github.com/alenjosesr/lend/blob/main/docs/adr/0002-linux-and-windows.md).
+
+## Why
 
 The reasons are in the
 [design document](https://github.com/alenjosesr/lend/blob/main/docs/adr/0001-lend.md).
