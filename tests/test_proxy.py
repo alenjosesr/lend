@@ -514,3 +514,20 @@ async def test_only_fifty_recent_sites_are_kept(monkeypatch):
             await connect(proxy, site.port, f"site{number}.example")
         recent = proxy.recent()
         assert len(recent) == 50 and recent[0] == ("site54.example", False)
+
+
+@async_test
+async def test_a_phone_is_in_use_for_a_moment_after_a_short_connection(monkeypatch):
+    async with lend() as proxy, Site(echo) as site:
+        reader, writer = await connect(proxy, site.port)
+        writer.write_eof()
+        await everything(reader)
+        while proxy.stats().connections:
+            await asyncio.sleep(0.01)
+        assert proxy.stats().in_use == [ME]
+        later = time.monotonic() + 6
+        monkeypatch.setattr("lend.engine.proxy.time.monotonic", lambda: later)
+        assert proxy.stats().in_use == []
+        monkeypatch.undo()
+        proxy.sharing = False
+        assert proxy.stats().in_use == []

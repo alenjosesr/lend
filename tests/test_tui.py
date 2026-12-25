@@ -117,9 +117,11 @@ async def test_first_time_shows_the_code_whole(app, pilot, engine):
 
 
 @screen_test(size=(60, 24), phones=())
-async def test_the_code_fits_a_narrow_window(app, pilot, engine):
+async def test_the_code_and_the_link_fit_a_narrow_window(app, pilot, engine):
     code = app.screen.query_one("#code")
     assert app.screen.region.contains_region(code.region)
+    beside = "".join(line[code.region.right :].strip() for line in shown(app).splitlines())
+    assert app.screen.link["ip_url"] in beside
 
 
 @screen_test()

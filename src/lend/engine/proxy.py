@@ -26,6 +26,7 @@ log = logging.getLogger(__name__)
 _CHUNK = 256 * 1024
 _NEXT_ADDRESS_SECONDS = 0.25
 _RECENT = 50
+_IN_USE_SECONDS = 5  # Most connections are too short to catch.
 
 Streams = tuple[asyncio.StreamReader, asyncio.StreamWriter]
 
@@ -112,6 +113,7 @@ class Proxy:
             lambda: asyncio.Semaphore(self._limits.per_device)
         )
         self._bytes: Counter[str] = Counter()
+        self._active: dict[str, float] = {}  # When each phone last used a site.
         self._recent: dict[str, bool] = {}  # Site to whether it used the VPN. Oldest first.
         self.ip = ""
         self.port = 0
@@ -146,6 +148,7 @@ class Proxy:
         self._sharing = on
         if not on:
             self._recent.clear()
+            self._active.clear()
             self._drop(lambda _: True)
 
     def drop_unapproved(self) -> None:
@@ -165,7 +168,9 @@ class Proxy:
 
     def stats(self) -> Stats:
         busy = [link.ip for link in self._links if link.busy]
-        return Stats(len(busy), self._bytes["down"], self._bytes["up"], sorted(set(busy)))
+        since = time.monotonic() - _IN_USE_SECONDS
+        in_use = {*busy, *(ip for ip, when in self._active.items() if when > since)}
+        return Stats(len(busy), self._bytes["down"], self._bytes["up"], sorted(in_use))
 
     def recent(self) -> list[tuple[str, bool]]:
         """The last sites, newest first. Only ever in memory, and forgotten when turned off."""
@@ -201,6 +206,8 @@ class Proxy:
         finally:
             link.drop()
             self._links.discard(link)
+            if link.busy and self._sharing:
+                self._active[link.ip] = time.monotonic()
             self._tasks.discard(task)
 
     async def _admit(self, reader, writer, link: _Link) -> None:

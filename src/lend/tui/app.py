@@ -57,7 +57,7 @@ class LendApp(App[None]):
     TITLE = "Lend"
     ENABLE_COMMAND_PALETTE = False
     CSS_PATH = "lend.tcss"
-    HORIZONTAL_BREAKPOINTS = [(0, "-narrow"), (60, "-wide")]
+    HORIZONTAL_BREAKPOINTS = [(0, "-narrow"), (80, "-wide")]
     VERTICAL_BREAKPOINTS = [(0, "-tiny"), (16, "-short"), (24, "-tall")]
     BINDINGS = [
         Binding("a", "add", "add phone"),
