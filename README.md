@@ -217,4 +217,6 @@ then send a pull request. The maintainer merges and releases.
 
 ## <img src="docs/images/icons/scale.svg" width="30" align="top" alt=""> Licence
 
-[Apache-2.0](LICENSE)
+[Apache-2.0](LICENSE). You may use, change and share Lend, also commercially. If you share
+it, or something built from it, keep the licence and the credit in [NOTICE](NOTICE), and say
+which files you changed.

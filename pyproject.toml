@@ -4,6 +4,7 @@ version = "0.1.0"
 description = "Use your Mac's connection, VPN included, on your phone."
 dynamic = ["readme"]
 license = "Apache-2.0"
+license-files = ["LICENSE", "NOTICE"]
 requires-python = ">=3.11"
 authors = [{ name = "Alen Joses R" }]
 keywords = ["vpn", "proxy", "iphone", "android", "network"]
@@ -68,7 +69,7 @@ replacement = ''
 packages = ["src/lend"]
 
 [tool.hatch.build.targets.sdist]
-include = ["src", "tests", "README.md", "CHANGELOG.md", "LICENSE"]
+include = ["src", "tests", "README.md", "CHANGELOG.md", "LICENSE", "NOTICE"]
 
 [dependency-groups]
 dev = ["pytest>=8.3", "pytest-xdist>=3.6", "ruff>=0.8"]
