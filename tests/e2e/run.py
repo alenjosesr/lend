@@ -8,6 +8,7 @@ internet. Needs podman (or docker) and the python:3.13-slim image.
 """
 
 import json
+import os
 import shutil
 import subprocess
 import sys
@@ -16,7 +17,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[2]
 PACKAGES = next((ROOT / ".venv/lib").glob("python*/site-packages"))
 IMAGE = "docker.io/library/python:3.13-slim"
-TOOL = shutil.which("podman") or shutil.which("docker")
+TOOL = shutil.which(os.environ.get("LEND_E2E_TOOL", "podman")) or shutil.which("docker")
 NETWORKS = {"home": "10.231.1", "work": "10.231.2", "web": "10.231.3"}
 COMPUTERS = ["mac", "phone", "stranger", "worksite", "website"]
 SITE = """

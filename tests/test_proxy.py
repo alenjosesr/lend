@@ -522,7 +522,7 @@ async def test_a_phone_is_in_use_for_a_moment_after_a_short_connection(monkeypat
         reader, writer = await connect(proxy, site.port)
         writer.write_eof()
         await everything(reader)
-        while proxy.stats().connections:
+        while proxy.stats().connections:  # noqa: ASYNC110
             await asyncio.sleep(0.01)
         assert proxy.stats().in_use == [ME]
         later = time.monotonic() + 6
