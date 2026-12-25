@@ -25,7 +25,7 @@ IP = run("ipconfig", "getifaddr", WIFI)
 NAME = run("scutil", "--get", "LocalHostName") + ".local"
 
 S = {"mode": "normal", "list": "everything", "approved": {}, "events": [], "seen": {}, "pac": [],
-     "answers": {}, "off_until": 0, "list_changed": None, "facts": {}, "arrived": [], "refused": 0, "variant": "a", "offhits": 0}
+     "answers": {}, "off_until": 0, "list_changed": None, "facts": {}, "arrived": [], "refused": 0, "variant": "a", "offhits": 0, "style": "reset"}
 held, tunnels = set(), set()
 release = asyncio.Event()
 server = None
@@ -123,7 +123,7 @@ def path_used(writer):
 
 # ---- proxy ----
 def pac():
-    both = "" if S["variant"] in "bc" else f"PROXY {NAME}:{PORT}; "
+    both = "" if S["variant"] == "b" else f"PROXY {NAME}:{PORT}; "
     via = f"PROXY {IP}:{PORT}; {both}DIRECT"
     rule = f'return "{via}";' if S["list"] == "everything" else \
         f'if (host === "{HOLD_HOST}" || host === "{REFUSE_HOST}") return "{via}"; return "DIRECT";'
@@ -162,7 +162,7 @@ async def phone(reader, writer):
             # Off still answers, by hanging up at once. A closed port is ignored by a Mac in
             # stealth mode, and the phone would stall instead of using its own internet.
             S["offhits"] += 1
-            if S["variant"] == "c":      # close normally, having read the request
+            if S["style"] == "close":      # close normally, having read the request
                 return
             return writer.transport.abort()
         if not is_approved(ip):
@@ -283,12 +283,19 @@ $("go").onclick=async()=>{$("go").disabled=true;$("res").textContent="";try{let 
   $("out").textContent="Finished. Tell Claude the test is done."
 }catch(e){$("out").textContent="Stopped: "+e.message;}finally{$("go").disabled=false}}
 $("offs").onclick=async()=>{$("offs").disabled=true;$("res").textContent="";try{
-  const v=(await mac("variant"))[0],t=[];$("out").textContent="Turning Lend off, variant "+v+". Up to 90 seconds."
-  await mac("off/95");await wait(1)
-  for(let i=0;i<3;i++){const r=await probe("www.example.org",30);t.push(r);say("Load "+(i+1)+": "+(r.ok?"":"FAILED after ")+r.secs+"s",r.ok&&r.secs<5?"":BAD)}
-  await mac("mode/normal");const hits=(await mac("variant"))[1]
-  for(let i=0;i<3;i++)await mac("report/off"+v+"abc"[i]+"/"+(t[i].ok?"loaded":"failed")+"-"+t[i].secs+"/"+hits)
-  $("out").textContent="Finished variant "+v+"."
+  const v=(await mac("variant"))[0],NAMES={reset:"Cut off",close:"Closed politely",shut:"Door shut"};let k=0
+  for(const style of ["reset","close","shut"]){k++
+    $("out").textContent=k+" of 3: is this phone using the Mac?"
+    await mac("mode/normal");let r=await probe("example.org",20),n=await report("on"+v+style,"example.org",r)
+    say(NAMES[style]+". Before: "+(n?"using the Mac":r.ok?"NOT using the Mac":"no internet"),n?"":BAD)
+    $("out").textContent=k+" of 3: "+NAMES[style]+". Up to 45 seconds."
+    await mac("off/42/"+style);await wait(1);const t=[]
+    for(const host of ["www.example.org","www.example.net"]){r=await probe(host,20);t.push(r)
+      say("Off, load "+t.length+": "+(r.ok?"":"FAILED after ")+r.secs+"s",r.ok&&r.secs<5?"":BAD)}
+    await mac("mode/normal");const hits=(await mac("variant"))[1]
+    for(let i=0;i<2;i++)await mac("report/off"+v+style+"xy"[i]+"/"+(t[i].ok?"loaded":"failed")+"-"+t[i].secs+"/"+hits)
+  }
+  $("out").textContent="Finished. Tell Claude the test is done."
 }catch(e){$("out").textContent="Stopped: "+e.message}finally{$("offs").disabled=false}}
 if(FAST)$("go").click()
 if(location.search=="?off")$("offs").click()
@@ -309,7 +316,7 @@ async def page(writer, ip, head, target):
         return reply(writer, "200 OK", PHONE + f"""<h1>Lend test</h1><p>Copy this address:</p>
 <input readonly value="http://{base}:{PORT}/lend.pac" onclick="this.setSelectionRange(0,999)">
 <ol><li>Settings → Wi-Fi → ⓘ next to this network<li>Configure Proxy → <b>Automatic</b><li>Paste it → <b>Save</b></ol>
-<button id=go>Run the test</button><button id=offs>Test turning off</button><p id=out>Takes about a minute and a half. Keep this page open.</p><ol id=res></ol>
+<button id=offs>Test turning off</button><p id=out>Takes 1 to 3 minutes. Keep this page open.</p><button id=go hidden style="display:none">Run the first test</button><ol id=res></ol>
 <p>When finished, set Configure Proxy back to <b>Off</b>.</p>
 <script>const T="/s/{TOKEN}/";""" + PROBE + "</script>")
     if target.startswith(f"/s/{TOKEN}/") and is_approved(ip):   # the phone's own test
@@ -323,6 +330,7 @@ async def page(writer, ip, head, target):
             reply(writer, "200 OK", "[]", "application/json")
             await writer.drain()
             S["offhits"] = 0
+            S["style"] = what[2] if len(what) > 2 and what[2] in ("reset", "close", "shut") else "reset"
             return await set_mode("off", int(what[1]) if len(what) > 1 and what[1].isdigit() else 15)
         elif what[0] == "variant":
             return reply(writer, "200 OK", json.dumps([S["variant"], S["offhits"]]), "application/json")
@@ -332,7 +340,7 @@ async def page(writer, ip, head, target):
             log(f"Phone test, {what[1]}: {S['answers']['auto ' + what[1]]}")
             save()
         return reply(writer, "200 OK", json.dumps(S["arrived"]), "application/json")
-    if re.fullmatch(r"/[abc]\.pac", target):      # Task 1: three ways of being off
+    if re.fullmatch(r"/[ab]\.pac", target):      # Two addresses for the Mac, or one
         S["variant"] = target[1]
         log(f"Phone is now using variant {target[1]}")
         target = "/lend.pac"
@@ -359,11 +367,15 @@ async def listen():
 
 async def set_mode(mode, seconds=90):
     S["off_until"] = 0
+    if not server.is_serving():
+        await listen()
     release.clear()
     if mode == "off":
         cut()
         S["off_until"] = time.time() + seconds
         asyncio.create_task(back_on(S["off_until"], seconds))
+        if S["style"] == "shut":
+            server.close()
     elif mode == "hold":
         S["mode"] = mode
         cut(*HOLD)
