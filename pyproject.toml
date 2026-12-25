@@ -1,6 +1,6 @@
 [project]
 name = "lend"
-version = "0.1.0"
+version = "0.1.1"
 description = "Use your Mac's connection, VPN included, on your phone."
 dynamic = ["readme"]
 license = "Apache-2.0"

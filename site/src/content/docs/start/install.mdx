@@ -1,6 +1,6 @@
 ---
 title: "Install"
-description: "Install Lend on a Mac with uv, or try it without installing."
+description: "Install Lend from PyPI with uv, pipx or pip, or try it without installing."
 ---
 
 import { Aside, Tabs, TabItem, LinkCard } from '@astrojs/starlight/components';
@@ -8,11 +8,13 @@ import { Aside, Tabs, TabItem, LinkCard } from '@astrojs/starlight/components';
 ## What you need
 
 - A Mac.
-- [uv](https://docs.astral.sh/uv/getting-started/installation/), which also gets
-  Python for you if needed.
+- One of [uv](https://docs.astral.sh/uv/getting-started/installation/) (easiest, because
+  it also gets Python for you), pipx or pip.
 - A phone on the same Wi-Fi as the Mac.
 
 ## Install Lend
+
+Lend is [on PyPI](https://pypi.org/project/lend/), so one command downloads and installs it.
 
 <Tabs>
 	<TabItem label="uv">
@@ -25,6 +27,17 @@ import { Aside, Tabs, TabItem, LinkCard } from '@astrojs/starlight/components';
 		pipx install lend
 		```
 		Lend needs Python 3.11 or newer.
+	</TabItem>
+	<TabItem label="pip">
+		```bash
+		python3 -m venv ~/.lend-venv
+		~/.lend-venv/bin/pip install lend
+		~/.lend-venv/bin/lend
+		```
+		Lend needs Python 3.11 or newer. The `python3` that comes with macOS is older, so
+		get one from [python.org](https://www.python.org/downloads/) or Homebrew. A plain
+		`pip install lend` works inside any virtual environment you already use. Outside
+		one, Homebrew's Python refuses it.
 	</TabItem>
 	<TabItem label="From the source">
 		```bash
@@ -43,6 +56,12 @@ code does nothing:
 lend --demo
 ```
 
+With uv, you can do this without installing Lend:
+
+```bash
+uvx lend --demo
+```
+
 ## The question macOS asks
 
 The first time you turn Lend on, macOS may ask whether Python may accept incoming
@@ -56,9 +75,23 @@ connections. Phones can connect only if you choose **Allow**.
 
 ## Update
 
-```bash
-uv tool upgrade lend
-```
+<Tabs>
+	<TabItem label="uv">
+		```bash
+		uv tool upgrade lend
+		```
+	</TabItem>
+	<TabItem label="pipx">
+		```bash
+		pipx upgrade lend
+		```
+	</TabItem>
+	<TabItem label="pip">
+		```bash
+		~/.lend-venv/bin/pip install --upgrade lend
+		```
+	</TabItem>
+</Tabs>
 
 To use the new version, run `lend quit` and then `lend`.
 
