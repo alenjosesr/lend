@@ -20,10 +20,10 @@
 
 <p align="center">
   <a href="https://alenjosesr.github.io/lend/"><b>Documentation</b></a> ·
-  <a href="#-quick-start">Quick start</a> ·
-  <a href="#-how-it-works">How it works</a> ·
-  <a href="#-privacy-and-safety">Privacy</a> ·
-  <a href="#-stop-and-undo">Undo</a>
+  <a href="#quick-start">Quick start</a> ·
+  <a href="#how-it-works">How it works</a> ·
+  <a href="#privacy-and-safety">Privacy</a> ·
+  <a href="#stop-and-undo">Undo</a>
 </p>
 
 <p align="center">
@@ -35,7 +35,9 @@ with the phone.** Scan a code, check two words, change one Wi-Fi setting, and si
 that need the VPN open on the phone too. There's no VPN app and no certificate to
 install on it.
 
-## 🚀 Quick start
+<a id="quick-start"></a>
+
+## <img src="docs/images/icons/rocket.svg" width="30" align="top" alt=""> Quick start
 
 You need a Mac and [uv](https://docs.astral.sh/uv/). **Look around first.** This
 uses sample data and shares nothing:
@@ -82,18 +84,20 @@ lend
 > [!IMPORTANT]
 > **When you stop using Lend, set the phone's Configure Proxy to Off.** Until then,
 > pages may not load on the phone while Lend is off or your Mac is asleep.
-> [How to](#-stop-and-undo)
+> [How to](#stop-and-undo)
 
-## ✨ What you get
+<a id="what-you-get"></a>
 
-| | |
-|---|---|
-| 🔐 **Your VPN on the phone** | Work sites go through the VPN, everything else over the Mac's normal connection |
-| 📊 **A live screen** | Speed, phones in use, and the path each recent site took. Dark and light |
-| 🤝 **Only phones you allow** | Compare two words, then press <kbd>y</kbd>. <kbd>Enter</kbd> alone blocks |
-| 🕶️ **Private** | Can't read secure pages, never saves the sites you visit, no analytics |
-| ⏱️ **Turns itself off** | After 30 minutes, 2 hours or 8 hours, or stays on |
-| 🧹 **Easy to undo** | Never touches the Mac's network, proxy or VPN settings |
+## <img src="docs/images/icons/sparkles.svg" width="30" align="top" alt=""> What you get
+
+| | | |
+|:-:|---|---|
+| <img src="docs/images/icons/shield-check.svg" width="32" alt=""> | **Your VPN on the phone** | Work sites go through the VPN, everything else over the Mac's normal connection |
+| <img src="docs/images/icons/activity.svg" width="32" alt=""> | **A live screen** | Speed, phones in use, and the path each recent site took. Dark and light |
+| <img src="docs/images/icons/smartphone.svg" width="32" alt=""> | **Only phones you allow** | Compare two words, then press <kbd>y</kbd>. <kbd>Enter</kbd> alone blocks |
+| <img src="docs/images/icons/eye-off.svg" width="32" alt=""> | **Private** | Can't read secure pages, never saves the sites you visit, no analytics |
+| <img src="docs/images/icons/timer.svg" width="32" alt=""> | **Turns itself off** | After 30 minutes, 2 hours or 8 hours, or stays on |
+| <img src="docs/images/icons/eraser.svg" width="32" alt=""> | **Easy to undo** | Never touches the Mac's network, proxy or VPN settings |
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/images/screens/on-dark.png">
@@ -112,7 +116,9 @@ lend
 
 </details>
 
-## 🧭 How it works
+<a id="how-it-works"></a>
+
+## <img src="docs/images/icons/route.svg" width="30" align="top" alt=""> How it works
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/images/diagram-path-dark.svg">
@@ -123,7 +129,9 @@ Lend is a web proxy that runs on your Mac. The phone asks it for a site, the Mac
 connects the way it does for its own browser, and Lend passes the data along.
 [More in the docs](https://alenjosesr.github.io/lend/understand/how-it-works/)
 
-## ⌨️ Commands and keys
+<a id="commands-and-keys"></a>
+
+## <img src="docs/images/icons/keyboard.svg" width="30" align="top" alt=""> Commands and keys
 
 | Command | What it does |
 |---|---|
@@ -141,7 +149,9 @@ On the screen: <kbd>a</kbd> add a phone · <kbd>o</kbd> on or off · <kbd>t</kbd
 > [!NOTE]
 > Closing the screen doesn't stop sharing. Press <kbd>o</kbd> or run `lend off`.
 
-## 🔒 Privacy and safety
+<a id="privacy-and-safety"></a>
+
+## <img src="docs/images/icons/lock.svg" width="30" align="top" alt=""> Privacy and safety
 
 | Can Lend see… | |
 |---|---|
@@ -155,7 +165,9 @@ On the screen: <kbd>a</kbd> add a phone · <kbd>o</kbd> on or off · <kbd>t</kbd
 > - **Use it on Wi-Fi you trust.** Someone on the same network who sets out to could
 >   pretend to be your Mac or an allowed phone.
 
-## 🚧 What it can't do yet
+<a id="limits"></a>
+
+## <img src="docs/images/icons/construction.svg" width="30" align="top" alt=""> What it can't do yet
 
 An early release, tested on one iPhone. **Android is untested.**
 
@@ -170,7 +182,9 @@ An early release, tested on one iPhone. **Android is untested.**
 Next: pausing when the VPN drops, choosing which sites use the Mac, a browser page,
 Homebrew and Linux. [Roadmap](https://alenjosesr.github.io/lend/project/roadmap/)
 
-## 🧹 Stop and undo
+<a id="stop-and-undo"></a>
+
+## <img src="docs/images/icons/undo-2.svg" width="30" align="top" alt=""> Stop and undo
 
 1. **On the phone,** open **Settings → Wi-Fi → ⓘ → Configure Proxy** and choose **Off**.
    On Android, set **Proxy** to **None**.
@@ -183,7 +197,9 @@ Homebrew and Linux. [Roadmap](https://alenjosesr.github.io/lend/project/roadmap/
 
 3. Delete the folder `~/Library/Application Support/lend`.
 
-## 🛠️ Develop
+<a id="develop"></a>
+
+## <img src="docs/images/icons/hammer.svg" width="30" align="top" alt=""> Develop
 
 ```bash
 make test lint   # the tests
@@ -194,6 +210,8 @@ make docs        # the documentation, on your computer
 [Contributing](https://alenjosesr.github.io/lend/project/contributing/) ·
 [Design](docs/adr/0001-lend.md) · [Changelog](CHANGELOG.md)
 
-## Licence
+<a id="licence"></a>
+
+## <img src="docs/images/icons/scale.svg" width="30" align="top" alt=""> Licence
 
 [Apache-2.0](LICENSE)
