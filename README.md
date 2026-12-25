@@ -39,17 +39,25 @@ install on it.
 
 ## <img src="docs/images/icons/rocket.svg" width="30" align="top" alt=""> Quick start
 
-You need a Mac and [uv](https://docs.astral.sh/uv/). **Look around first.** This
-uses sample data and shares nothing:
+You need a Mac. Lend is [on PyPI](https://pypi.org/project/lend/), so one command installs it.
+**Look around first**, with [uv](https://docs.astral.sh/uv/). This uses sample data and
+shares nothing:
 
 ```bash
 uvx lend --demo
 ```
 
-**Then use it:**
+**Then install it**, whichever way you prefer:
+
+| With | Command |
+|---|---|
+| **uv** (easiest, gets Python for you) | `uv tool install lend` |
+| **pipx** | `pipx install lend` |
+| **pip**, in a [virtual environment](https://alenjosesr.github.io/lend/start/install/) | `pip install lend` |
+
+**And start it:**
 
 ```bash
-uv tool install lend
 lend
 ```
 
@@ -192,7 +200,7 @@ Homebrew and Linux. [Roadmap](https://alenjosesr.github.io/lend/project/roadmap/
 
    ```bash
    lend quit
-   uv tool uninstall lend
+   uv tool uninstall lend   # or: pipx uninstall lend, pip uninstall lend
    ```
 
 3. Delete the folder `~/Library/Application Support/lend`.
