@@ -1,0 +1,22 @@
+{
+  "name": "lend-docs",
+  "private": true,
+  "version": "0.0.0",
+  "type": "module",
+  "description": "Lend's documentation site (Astro Starlight).",
+  "scripts": {
+    "changelog": "node scripts/changelog.mjs",
+    "dev": "npm run changelog && astro dev",
+    "build": "npm run changelog && astro build",
+    "preview": "astro preview"
+  },
+  "dependencies": {
+    "@astrojs/starlight": "0.43.3",
+    "@fontsource/archivo": "5.3.1",
+    "@fontsource/inter": "5.3.2",
+    "@fontsource/jetbrains-mono": "5.3.1",
+    "astro": "7.5.2",
+    "sharp": "0.35.6",
+    "starlight-links-validator": "0.27.2"
+  }
+}

@@ -1,0 +1,65 @@
+---
+title: "Install"
+description: "Install Lend on a Mac with uv, or try it without installing."
+---
+
+import { Aside, Tabs, TabItem, LinkCard } from '@astrojs/starlight/components';
+
+## What you need
+
+- A Mac.
+- [uv](https://docs.astral.sh/uv/getting-started/installation/), which also gets
+  Python for you if needed.
+- A phone on the same Wi-Fi as the Mac.
+
+## Install Lend
+
+<Tabs>
+	<TabItem label="uv">
+		```bash
+		uv tool install lend
+		```
+	</TabItem>
+	<TabItem label="pipx">
+		```bash
+		pipx install lend
+		```
+		Lend needs Python 3.11 or newer.
+	</TabItem>
+	<TabItem label="From the source">
+		```bash
+		git clone https://github.com/alenjosesr/lend
+		uv tool install ./lend
+		```
+	</TabItem>
+</Tabs>
+
+## Look around first
+
+The demo shows every screen with sample data. It shares nothing, and scanning its
+code does nothing:
+
+```bash
+lend --demo
+```
+
+## The question macOS asks
+
+The first time you turn Lend on, macOS may ask whether Python may accept incoming
+connections. Phones can connect only if you choose **Allow**.
+
+<Aside type="note">
+	That permission belongs to Python, not to Lend, so it also covers other scripts
+	run by the same Python. You can change it in **System Settings → Network →
+	Firewall → Options**.
+</Aside>
+
+## Update
+
+```bash
+uv tool upgrade lend
+```
+
+To use the new version, run `lend quit` and then `lend`.
+
+<LinkCard title="Next: connect a phone" href="/lend/start/connect-a-phone/" description="It takes about two minutes the first time." />

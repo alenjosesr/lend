@@ -1,0 +1,54 @@
+---
+title: "The terminal screen"
+description: "What the screen shows and what each key does."
+---
+
+import Screenshot from '../../../components/Screenshot.astro';
+
+<Screenshot name="on" alt="The screen while sharing. From top to bottom: the Sharing panel with the state, the line from Mac to phone and the speed; the Phones panel; the Recent panel; and the keys." />
+
+## What it shows
+
+| Part | What it tells you |
+|---|---|
+| **Sharing** | Whether Lend is on, and when it turns off |
+| The line | The path from your Mac to the phone. It says **VPN** while a VPN is connected, and moves while there is traffic |
+| The bars | Download speed over the last minute, then the total used |
+| **Phones** | The phones you allowed, and which are in use |
+| **Recent** | The last sites, and whether each went through the VPN or over Wi-Fi |
+
+"Wi-Fi" in **Recent** means the Mac's normal connection, which may be a cable.
+
+## Keys
+
+| Key | What it does |
+|---|---|
+| <kbd>a</kbd> | Shows a code to add a phone |
+| <kbd>o</kbd> | Turns sharing on or off |
+| <kbd>t</kbd> | Changes when Lend turns off |
+| <kbd>x</kbd> | Removes the selected phone, after asking |
+| <kbd>↑</kbd> <kbd>↓</kbd> | Chooses a phone |
+| <kbd>l</kbd> | Switches between light and dark |
+| <kbd>q</kbd> | Closes the screen. **Sharing stays on** |
+
+You can also click the keys at the bottom.
+
+## When sharing is off
+
+<Screenshot name="off" alt="The screen when sharing is off: the line is broken, and a note says to set Configure Proxy to Off on the phone." />
+
+## Colours, motion and size
+
+- Lend asks your terminal for its background, and uses light or dark to match.
+- The line stays still if **Reduce motion** is on in macOS.
+- Set `NO_COLOR=1` for no colours. Every state is also written in words.
+- The screen works from 60 columns by 20 rows. In a smaller window it shows only the
+  state and the keys.
+
+## Without the screen
+
+For a screen reader or a simple terminal:
+
+```bash
+lend --plain
+```

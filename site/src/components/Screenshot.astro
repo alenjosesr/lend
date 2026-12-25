@@ -1,0 +1,27 @@
+---
+/**
+ * One of Lend's screens in the reader's theme, from docs/images/screens/ (scripts/screens.py),
+ * so the README and the site show the same pictures.
+ *
+ *   <Screenshot name="on" alt="Sharing is on" />
+ */
+import { Image } from 'astro:assets';
+import type { ImageMetadata } from 'astro';
+
+interface Props {
+	name: string;
+	alt: string;
+	caption?: string;
+}
+const { name, alt, caption } = Astro.props;
+const files = import.meta.glob<{ default: ImageMetadata }>('../../../docs/images/screens/*.png', { eager: true });
+const dark = files[`../../../docs/images/screens/${name}-dark.png`];
+const light = files[`../../../docs/images/screens/${name}-light.png`];
+if (!dark || !light) throw new Error(`Missing screenshot ${name}: run scripts/screens.py`);
+---
+
+<figure class="mg-figure mg-shot not-content">
+	<Image class="mg-dark" src={dark.default} alt={alt} widths={[720, 1440]} sizes="(min-width: 72rem) 48rem, 100vw" />
+	<Image class="mg-light" src={light.default} alt={alt} widths={[720, 1440]} sizes="(min-width: 72rem) 48rem, 100vw" />
+	{caption && <figcaption>{caption}</figcaption>}
+</figure>

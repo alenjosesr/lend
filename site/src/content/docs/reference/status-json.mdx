@@ -1,0 +1,36 @@
+---
+title: "Status for scripts"
+description: "The JSON that lend status --json prints."
+---
+
+```bash
+lend status --json
+```
+
+```json
+{
+  "state": "on",
+  "problem": null,
+  "address": "http://my-mac.local:8899",
+  "off_in_seconds": 6120,
+  "phones": ["iPhone"],
+  "pending": [],
+  "bytes_down": 5300000,
+  "bytes_up": 210000
+}
+```
+
+| Field | Meaning |
+|---|---|
+| `state` | `on`, `off`, or `problem` when it's on but can't share at the moment |
+| `problem` | What is wrong, or `null` |
+| `address` | Where phones reach Lend, or `null` |
+| `off_in_seconds` | Time left, or `null` if there's no limit |
+| `phones` | Names of the phones in use |
+| `pending` | Phones waiting for an answer |
+| `bytes_down`, `bytes_up` | Traffic since the background program started |
+
+If the background program isn't running, it prints only `{"state": "off"}`. The exit code
+is `3` whenever sharing is off.
+
+Sites are left out on purpose, so a script can't save them by accident.

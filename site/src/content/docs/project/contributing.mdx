@@ -1,0 +1,46 @@
+---
+title: "Contributing"
+description: "Run the tests, the container test and this site, and release a version."
+---
+
+import { Steps } from '@astrojs/starlight/components';
+
+## Set up
+
+You need [uv](https://docs.astral.sh/uv/).
+
+```bash
+git clone https://github.com/alenjosesr/lend
+cd lend
+make test lint
+```
+
+## Try everything, safely
+
+```bash
+make e2e
+```
+
+This plays a Mac, a phone, a stranger, a work site and a normal site with containers. The
+networks have no way out, so your own network and VPN aren't touched. You need Podman or
+Docker, and the `python:3.13-slim` image.
+
+To work on the screen, use `uv run lend --demo`.
+
+## Pictures and this site
+
+| Command | What it does |
+|---|---|
+| `make pictures` | Draws the screenshots, the animation and the diagrams. Needs Google Chrome |
+| `make docs` | Shows this site on your computer. Needs Node |
+
+## Release a version
+
+<Steps>
+1. Write the version everywhere: `make bump VERSION=0.2.0`
+2. Add a section for it to `CHANGELOG.md`, and merge.
+3. Push the tag: `git tag v0.2.0 && git push origin v0.2.0`
+</Steps>
+
+GitHub then tests, builds, creates the release page and publishes to PyPI. A tag that
+doesn't match the version, or has no changelog section, stops the release.

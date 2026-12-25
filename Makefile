@@ -11,11 +11,18 @@ fmt:
 	uv run ruff format .
 	uv run ruff check --fix .
 
-.PHONY: e2e bump
+.PHONY: e2e pictures docs bump
 
 # The whole of Lend with containers, on networks of their own. Needs podman or docker.
 e2e:
 	uv run tests/e2e/run.py
+
+pictures:
+	uv run --with pillow scripts/screens.py
+	uv run scripts/diagrams.py
+
+docs:
+	cd site && npm ci && npm run dev
 
 # make bump VERSION=0.2.0: the same version in every file that holds one
 bump:

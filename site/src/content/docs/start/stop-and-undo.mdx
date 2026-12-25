@@ -1,0 +1,72 @@
+---
+title: "Stop and undo"
+description: "Turn Lend off, put the phone back to normal, and remove everything."
+---
+
+import { Aside, Steps, Tabs, TabItem } from '@astrojs/starlight/components';
+
+<Aside type="danger" title="Change the phone back when you stop">
+	Turning Lend off on the Mac doesn't change the phone. Until you set **Configure
+	Proxy** to **Off**, pages may not load on the phone. The same can happen while the
+	Mac is asleep.
+</Aside>
+
+## Put the phone back to normal
+
+<Tabs syncKey="phone">
+	<TabItem label="iPhone">
+		<Steps>
+		1. Open **Settings**, then **Wi-Fi**.
+		2. Tap **ⓘ** next to your network.
+		3. Tap **Configure Proxy**, then **Off**, then **Save**.
+		</Steps>
+	</TabItem>
+	<TabItem label="Android">
+		<Steps>
+		1. Open **Settings**, then **Wi-Fi**.
+		2. Open your network and tap **Edit**.
+		3. Under **Advanced**, set **Proxy** to **None** and tap **Save**.
+		</Steps>
+	</TabItem>
+</Tabs>
+
+This setting belongs to one Wi-Fi network. On mobile data and on other networks, the
+phone already works as usual.
+
+## Turn sharing off
+
+Press <kbd>o</kbd> on the screen, or run:
+
+```bash
+lend off
+```
+
+Lend also turns off by itself, after 2 hours unless you
+[choose another time](/lend/use/phones-and-time/#how-long-lend-stays-on).
+
+<Aside type="note">
+	Closing the screen with <kbd>q</kbd> doesn't stop sharing.
+</Aside>
+
+## Remove everything
+
+<Steps>
+1. Put the phone back to normal, as above.
+
+2. Stop Lend's background program:
+
+   ```bash
+   lend quit
+   ```
+
+3. Remove Lend:
+
+   ```bash
+   uv tool uninstall lend
+   ```
+
+4. Delete the folder `~/Library/Application Support/lend`.
+</Steps>
+
+Lend changes none of the Mac's own network, proxy or VPN settings, so there is nothing
+to put back there.

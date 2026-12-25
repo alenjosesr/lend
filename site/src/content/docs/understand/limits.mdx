@@ -1,0 +1,28 @@
+---
+title: "Limits"
+description: "What Lend doesn't do, or doesn't do yet."
+---
+
+## Not yet
+
+- **Pausing when the VPN drops.** Traffic continues over the Mac's normal connection.
+- **A clean way off.** After Lend turns off, pages may not load on the phone until its
+  proxy setting is off too. On one iPhone, three ways of hanging up all failed.
+- **Choosing sites.** All the phone's web traffic goes through the Mac.
+- **Linux and Windows.** Lend works on macOS only.
+
+## How much is tested
+
+| | |
+|---|---|
+| iPhone | Setting up, normal sites and work sites, on one phone |
+| Android | Not tested |
+| macOS | On one Mac, with macOS 27.2 |
+| The whole path, with containers | On every change: allowed and refused devices, 600 page loads and large downloads |
+
+## By design
+
+- **Only web traffic.** Apps that ignore the proxy setting, and most calls and games, use
+  the phone's own connection.
+- **Only while the Mac is awake,** and only on the same Wi-Fi.
+- **One Wi-Fi network at a time.** On another network, set up the phone again.

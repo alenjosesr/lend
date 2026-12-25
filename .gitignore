@@ -7,3 +7,7 @@ dist/
 .superpowers/
 .DS_Store
 spike/phase0/results.json
+site/node_modules/
+site/dist/
+site/.astro/
+site/src/content/docs/project/changelog.md

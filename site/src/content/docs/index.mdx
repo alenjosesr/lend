@@ -1,0 +1,64 @@
+---
+title: "What Lend is"
+description: "Use your Mac's connection on your phone, VPN included."
+---
+
+import { Aside, Card, CardGrid } from '@astrojs/starlight/components';
+import Diagram from '../../components/Diagram.astro';
+import Screenshot from '../../components/Screenshot.astro';
+
+**Lend puts your Mac's connection on your phone, VPN included.** You scan a code,
+choose **Allow** on the Mac, and change one Wi-Fi setting on the phone. Sites that
+need your Mac's VPN then open on the phone too.
+
+<Screenshot name="on" alt="Lend's terminal screen. Sharing is on and turns off in 1 hour 58 minutes. A line runs from This Mac, through the VPN, to an iPhone that is in use. Below are the speed, and recent sites marked VPN or Wi-Fi." caption="Lend's terminal screen, showing sample data from the demo." />
+
+## Try it now
+
+You need a Mac and [uv](https://docs.astral.sh/uv/). This shows the screen with
+sample data and shares nothing:
+
+```bash
+uvx lend --demo
+```
+
+When you're ready, [install it](/lend/start/install/) and
+[connect a phone](/lend/start/connect-a-phone/).
+
+## What happens to a page you open
+
+<Diagram name="path" caption="Your phone sends its web traffic to your Mac over your own Wi-Fi. The Mac sends each site the way it normally would: work sites through the VPN, the rest over its own connection." />
+
+## What you get
+
+<CardGrid>
+	<Card title="Your VPN on your phone" icon="rocket">
+		No VPN app or certificate to install on the phone.
+		[How it works](/lend/understand/how-it-works/)
+	</Card>
+	<Card title="A live screen" icon="laptop">
+		Speed, phones in use, and the path each recent site took.
+		[The screen](/lend/use/screen/)
+	</Card>
+	<Card title="Only phones you allow" icon="approve-check-circle">
+		Both screens show the same two words before you say yes.
+		[Connect a phone](/lend/start/connect-a-phone/)
+	</Card>
+	<Card title="Private by design" icon="padlock">
+		Lend can't read secure pages, and sites are never saved.
+		[Privacy and safety](/lend/understand/privacy-and-safety/)
+	</Card>
+</CardGrid>
+
+## Before you start
+
+<Aside type="caution" title="When you stop, change the phone back">
+	After Lend turns off, pages may not load on the phone until you set **Configure
+	Proxy** to **Off**. [Stop and undo](/lend/start/stop-and-undo/) shows how.
+</Aside>
+
+This is an early release for macOS, tested on one iPhone. It can't pause yet when
+the VPN drops. [Limits](/lend/understand/limits/) lists everything to know.
+
+If the VPN belongs to your employer, read [Work VPNs](/lend/understand/work-vpns/)
+first.

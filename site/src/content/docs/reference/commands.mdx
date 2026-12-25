@@ -1,0 +1,36 @@
+---
+title: "Commands"
+description: "Every command and option."
+---
+
+| Command | What it does |
+|---|---|
+| `lend` | Turns sharing on and opens the screen |
+| `lend off` | Turns sharing off |
+| `lend status` | Shows whether sharing is on |
+| `lend phones` | Lists the phones allowed on this network |
+| `lend phones remove NAME` | Removes a phone |
+| `lend quit` | Turns sharing off and stops the background program |
+
+## Options
+
+| Option | With | What it does |
+|---|---|---|
+| `--for TIME` | `lend` | Turns off after `30m`, `2h` or `8h`, or stays on with `always`. Remembered |
+| `--plain` | `lend` | Plain lines instead of the screen |
+| `--demo` | `lend` | Shows the screen with sample data. Shares nothing |
+| `--json` | `lend status` | [For scripts](/lend/reference/status-json/) |
+| `--yes` | `lend quit` | Doesn't ask about the phone |
+| `--version` | `lend` | Shows the version |
+
+When the output isn't a terminal, `lend` prints plain lines and never waits for a key.
+
+## Exit codes
+
+| Code | Meaning |
+|---|---|
+| `0` | It worked. For `lend status`: sharing is on |
+| `1` | It didn't work. The reason is printed |
+| `2` | The command wasn't understood |
+| `3` | `lend status` only: sharing is off |
+| `130` | You pressed Ctrl+C |

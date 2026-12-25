@@ -1,121 +1,199 @@
-<p align="center"><img src="https://raw.githubusercontent.com/alenjosesr/lend/main/docs/design/logo.svg" width="96" alt=""></p>
+<p align="center">
+  <img src="docs/design/logo.svg" width="112" alt="Lend's logo: a laptop, drawn as the letter L, holding up a phone">
+</p>
 
-# Lend
+<h1 align="center">Lend</h1>
 
-Use your Mac's connection on your phone, VPN included.
+<p align="center">
+  Your Mac's connection, on your phone.<br>
+  VPN included.
+</p>
 
-Lend runs on your Mac. You scan a code, choose **Allow**, and change one Wi-Fi
-setting on the phone. The phone's web traffic then goes through your Mac, so
-sites that need your Mac's VPN open on the phone too.
+<p align="center">
+  <a href="https://github.com/alenjosesr/lend/actions/workflows/ci.yml"><img src="https://github.com/alenjosesr/lend/actions/workflows/ci.yml/badge.svg" alt="CI"></a>
+  <a href="https://pypi.org/project/lend/"><img src="https://img.shields.io/pypi/v/lend?color=b6ff4a&label=pypi" alt="Version on PyPI"></a>
+  <a href="https://alenjosesr.github.io/lend/"><img src="https://img.shields.io/badge/docs-alenjosesr.github.io%2Flend-b6ff4a" alt="Documentation"></a>
+  <img src="https://img.shields.io/badge/macOS-5fe0d2?logo=apple&logoColor=0a0c0b" alt="For macOS">
+  <img src="https://img.shields.io/badge/python-3.11%2B-5fe0d2?logo=python&logoColor=0a0c0b" alt="Python 3.11 or newer">
+  <a href="LICENSE"><img src="https://img.shields.io/badge/license-Apache--2.0-blue" alt="License: Apache-2.0"></a>
+</p>
 
-![Lend's terminal screen: sharing is on, an iPhone is in use, and recent sites show whether they used the VPN](https://raw.githubusercontent.com/alenjosesr/lend/main/docs/images/on.png)
+<p align="center">
+  <a href="https://alenjosesr.github.io/lend/"><b>Documentation</b></a> ·
+  <a href="#-quick-start">Quick start</a> ·
+  <a href="#-how-it-works">How it works</a> ·
+  <a href="#-privacy-and-safety">Privacy</a> ·
+  <a href="#-stop-and-undo">Undo</a>
+</p>
 
-**Early release, for macOS.** Still to come: pausing when the VPN drops,
-choosing which sites use the Mac, a browser page and Linux. The plan is in
-[the design](https://github.com/alenjosesr/lend/blob/main/docs/adr/0001-lend.md).
+<p align="center">
+  <img src="docs/images/demo.gif" width="820" alt="Lend in a terminal. A code appears to scan. A phone asks to connect and both screens show the words amber-river. After it's allowed, a line from This Mac through the VPN to the iPhone moves with the traffic, and sites appear, each marked VPN or Wi-Fi.">
+</p>
 
-## Install
+Your Mac is on the VPN and your phone isn't. **Lend shares the Mac's connection
+with the phone.** Scan a code, check two words, change one Wi-Fi setting, and sites
+that need the VPN open on the phone too. There's no VPN app and no certificate to
+install on it.
 
-You need a Mac and [uv](https://docs.astral.sh/uv/).
+## 🚀 Quick start
 
-```bash
-uv tool install lend
-```
-
-To see it first, without sharing anything:
+You need a Mac and [uv](https://docs.astral.sh/uv/). **Look around first.** This
+uses sample data and shares nothing:
 
 ```bash
 uvx lend --demo
 ```
 
-## Use
+**Then use it:**
 
 ```bash
+uv tool install lend
 lend
 ```
 
-![A code to scan, beside short instructions](https://raw.githubusercontent.com/alenjosesr/lend/main/docs/images/code.png)
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/images/diagram-approval-dark.svg">
+  <img src="docs/images/diagram-approval-light.svg" alt="Four steps. 1, scan: the code opens a link that works once, for 5 minutes. 2, compare: both screens show the same two words. 3, allow: you press y on the Mac; Enter blocks. 4, set: paste one address in the phone's Wi-Fi settings." width="100%">
+</picture>
 
-1. Scan the code with your phone's camera.
-2. Check that both screens show the same two words, then press `y` on the Mac.
-3. Follow the steps on the phone and tap **Check my phone**.
+<details>
+<summary><b>The setting on an iPhone</b></summary>
+<br>
 
-The first time, macOS may ask whether Python may accept incoming connections.
-Phones can connect only if you allow it. That permission belongs to Python, so
-it also covers other scripts run by the same Python.
+1. Tap **Copy address** on the page the code opened.
+2. Open **Settings → Wi-Fi** and tap **ⓘ** next to your network.
+3. Tap **Configure Proxy → Automatic**, paste the address into **URL**, and tap **Save**.
+4. Go back to the page and tap **Check my phone**.
+
+</details>
+
+<details>
+<summary><b>The setting on Android</b> (not tested yet)</summary>
+<br>
+
+1. Tap **Copy address** on the page the code opened.
+2. Open **Settings → Wi-Fi**, open your network and tap **Edit**.
+3. Under **Advanced**, set **Proxy** to **Proxy Auto-Config**, paste the address and
+   tap **Save**.
+4. Go back to the page and tap **Check my phone**.
+
+</details>
+
+> [!IMPORTANT]
+> **When you stop using Lend, set the phone's Configure Proxy to Off.** Until then,
+> pages may not load on the phone while Lend is off or your Mac is asleep.
+> [How to](#-stop-and-undo)
+
+## ✨ What you get
+
+| | |
+|---|---|
+| 🔐 **Your VPN on the phone** | Work sites go through the VPN, everything else over the Mac's normal connection |
+| 📊 **A live screen** | Speed, phones in use, and the path each recent site took. Dark and light |
+| 🤝 **Only phones you allow** | Compare two words, then press <kbd>y</kbd>. <kbd>Enter</kbd> alone blocks |
+| 🕶️ **Private** | Can't read secure pages, never saves the sites you visit, no analytics |
+| ⏱️ **Turns itself off** | After 30 minutes, 2 hours or 8 hours, or stays on |
+| 🧹 **Easy to undo** | Never touches the Mac's network, proxy or VPN settings |
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/images/screens/on-dark.png">
+  <img src="docs/images/screens/on-light.png" alt="Lend's screen: sharing is on and turns off in 1 hour 58 minutes, an iPhone is in use through the VPN, with the speed and recent sites marked VPN or Wi-Fi" width="100%">
+</picture>
+
+<details>
+<summary><b>More screens</b></summary>
+<br>
+
+| Add a phone | A phone asks |
+|:-:|:-:|
+| <img src="docs/images/screens/code-dark.png" alt="A code to scan, with short instructions beside it"> | <img src="docs/images/screens/ask-dark.png" alt="A phone wants to connect. Does it show the words amber-river? Allow or Block"> |
+| **Choose how long** | **Turned off** |
+| <img src="docs/images/screens/time-dark.png" alt="Turn off after 30 minutes, 2 hours, 8 hours, or until I turn it off"> | <img src="docs/images/screens/off-dark.png" alt="Sharing is off, with a reminder to set Configure Proxy to Off on the phone"> |
+
+</details>
+
+## 🧭 How it works
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/images/diagram-path-dark.svg">
+  <img src="docs/images/diagram-path-light.svg" alt="The phone sends its web traffic over your own Wi-Fi to the Mac running Lend. From there, work sites go through the VPN and other sites go over the internet." width="100%">
+</picture>
+
+Lend is a web proxy that runs on your Mac. The phone asks it for a site, the Mac
+connects the way it does for its own browser, and Lend passes the data along.
+[More in the docs](https://alenjosesr.github.io/lend/understand/how-it-works/)
+
+## ⌨️ Commands and keys
 
 | Command | What it does |
 |---|---|
 | `lend` | Turns sharing on and opens the screen |
-| `lend --for 30m` | The same, for `30m`, `2h`, `8h` or `always`. Lend remembers it; it starts at `2h` |
-| `lend --plain` | The same with plain lines, for example for a screen reader |
+| `lend --for 30m` | The same, for `30m`, `2h`, `8h` or `always`. Remembered |
+| `lend --plain` | Plain lines instead of the screen, for example for a screen reader |
 | `lend status` | Shows whether sharing is on. `--json` is for scripts |
-| `lend phones` | Lists the phones you allowed. `lend phones remove NAME` removes one |
-| `lend off` | Stops sharing |
-| `lend quit` | Stops the background program as well |
+| `lend phones` | Lists allowed phones. `lend phones remove NAME` removes one |
+| `lend off` | Turns sharing off |
+| `lend quit` | Stops the background program too |
 
-Recent macOS hides nearby devices from some copies of Python, including the ones
-`uv` installs. Lend then can't remember a phone: it's allowed until Lend turns
-off, the Mac sleeps or the network changes. After that, scan the code again. The
-phone's proxy setting stays as it is.
+On the screen: <kbd>a</kbd> add a phone · <kbd>o</kbd> on or off · <kbd>t</kbd> timer ·
+<kbd>x</kbd> remove a phone · <kbd>l</kbd> light or dark · <kbd>q</kbd> close
 
-On the screen, the keys are listed at the bottom: `a` adds a phone, `o` turns
-sharing on or off, `t` changes the time, `x` removes a phone, `l` switches
-between light and dark, and `q` closes the screen.
+> [!NOTE]
+> Closing the screen doesn't stop sharing. Press <kbd>o</kbd> or run `lend off`.
 
-**Closing the screen doesn't stop sharing.** Press `o` or run `lend off` for
-that. It also turns off by itself when the time is up.
+## 🔒 Privacy and safety
 
-## Know before you use it
+| Can Lend see… | |
+|---|---|
+| what's on secure pages? | **No.** They're encrypted from the phone to the site |
+| which sites you visit? | Yes, by name. The last 50 are kept in memory and forgotten when it turns off |
+| other devices on your network? | Phones can't reach them, or the Mac itself, through Lend |
 
-- **When you stop using Lend, set the phone's Configure Proxy to Off.** Until
-  then, pages may not load on the phone while Lend is off or your Mac is asleep.
-- **If the VPN drops, the phone's traffic isn't paused yet.** It continues over
-  your Mac's normal connection.
-- **Only web traffic is covered.** Apps that ignore the phone's proxy setting,
-  and most calls and games, use the phone's own connection.
-- **Use it on networks you trust.** Someone on the same Wi-Fi who sets out to
-  could pretend to be your Mac or an approved phone. Secure pages stay private,
-  but they could see which sites you visit.
-- **If the VPN isn't yours**, check you're allowed to share it. Phones you allow
-  can reach what it reaches.
-- Some Wi-Fi extenders make several devices look like one. Behind one of those,
-  allowing one phone may allow the others too.
-- Lend installs no certificate, can't read secure pages, and contacts nothing by
-  itself. The recent sites on its screen are only in memory, and are forgotten
-  when Lend turns off.
-- Phones can't reach the Mac itself or other devices on your network through
-  Lend.
-- Tested on one iPhone. **Android is untested.**
+> [!WARNING]
+> - **Is it your employer's VPN?** Check that you're allowed to share it. Phones you
+>   allow can reach what it reaches. [Work VPNs](https://alenjosesr.github.io/lend/understand/work-vpns/)
+> - **Use it on Wi-Fi you trust.** Someone on the same network who sets out to could
+>   pretend to be your Mac or an allowed phone.
 
-## Undo everything
+## 🚧 What it can't do yet
 
-1. On the phone, set **Configure Proxy** (Android: **Proxy**) to **Off** or
-   **None** for your Wi-Fi network. If Lend is off or your Mac is asleep, pages
-   may not load until you do.
-2. On the Mac:
+An early release, tested on one iPhone. **Android is untested.**
+
+- **Pause when the VPN drops.** The phone's traffic continues over the Mac's normal
+  connection.
+- **Turn off cleanly.** The phone needs its proxy setting off as well.
+- **Cover everything.** Apps that ignore the proxy setting, and most calls and games,
+  use the phone's own connection.
+- **Remember every phone.** Recent macOS hides devices from some copies of Python. Then
+  you scan again after Lend turns off, the Mac sleeps or the network changes.
+
+Next: pausing when the VPN drops, choosing which sites use the Mac, a browser page,
+Homebrew and Linux. [Roadmap](https://alenjosesr.github.io/lend/project/roadmap/)
+
+## 🧹 Stop and undo
+
+1. **On the phone,** open **Settings → Wi-Fi → ⓘ → Configure Proxy** and choose **Off**.
+   On Android, set **Proxy** to **None**.
+2. **On the Mac:**
 
    ```bash
    lend quit
-   ```
-
-   ```bash
    uv tool uninstall lend
    ```
 
 3. Delete the folder `~/Library/Application Support/lend`.
 
-## Develop
+## 🛠️ Develop
 
 ```bash
-make test lint
+make test lint   # the tests
+make e2e         # a Mac, a phone, a stranger and two sites, in containers with no internet
+make docs        # the documentation, on your computer
 ```
 
-`make e2e` tries everything with containers that play a Mac, a phone, a stranger
-and two sites, on networks with no way out.
-
-`uv run scripts/speed.py` compares its speed with tinyproxy's.
+[Contributing](https://alenjosesr.github.io/lend/project/contributing/) ·
+[Design](docs/adr/0001-lend.md) · [Changelog](CHANGELOG.md)
 
 ## Licence
 
-[Apache-2.0](https://github.com/alenjosesr/lend/blob/main/LICENSE)
+[Apache-2.0](LICENSE)

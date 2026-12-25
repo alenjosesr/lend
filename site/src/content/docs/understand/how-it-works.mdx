@@ -1,0 +1,49 @@
+---
+title: "How it works"
+description: "What Lend runs on your Mac, and the path a page takes."
+---
+
+import { Steps } from '@astrojs/starlight/components';
+import Diagram from '../../../components/Diagram.astro';
+
+<Diagram name="path" caption="The Mac decides the path, exactly as it does for its own browser." />
+
+## A proxy on your Mac
+
+Lend is a web proxy: a small program that fetches pages for another device. The phone's
+**Configure Proxy** setting tells it to send web traffic to your Mac.
+
+<Steps>
+1. The phone asks Lend for a site, by name.
+2. Lend checks that the phone is allowed.
+3. The Mac looks up the name and connects, the way it does for its own apps. If the VPN
+   covers that site, the connection goes through the VPN.
+4. Lend passes the data between the two. For secure (`https`) sites it's encrypted from
+   the phone to the site, and Lend can't read it.
+</Steps>
+
+## Two programs
+
+| Program | What it does |
+|---|---|
+| **The engine** | Does the sharing, in the background. It keeps running when you close the terminal |
+| **The screen** | Shows what the engine is doing, and asks you about new phones |
+
+They talk through a private socket that only your user on the Mac can open.
+
+## The setting on the phone
+
+The address you paste leads to a small file, `lend.pac`. The phone reads it to learn
+which traffic to send to the Mac. Traffic for your own network, such as a printer, stays
+direct.
+
+## Keeping the Mac awake
+
+While Lend is on, it stops the Mac from going to sleep by itself. Closing the lid still
+puts it to sleep, and the phone then loses the connection.
+
+## More detail
+
+The [design document](https://github.com/alenjosesr/lend/blob/main/docs/adr/0001-lend.md)
+has every decision, the options that were turned down, and the results of the tests on a
+real phone.

@@ -1,0 +1,46 @@
+---
+title: "Privacy and safety"
+description: "What Lend can see, what it keeps, and what it protects against."
+---
+
+import { Aside } from '@astrojs/starlight/components';
+
+## What Lend can see
+
+| | Can Lend see it? | Is it kept? |
+|---|---|---|
+| Names of sites, such as `example.com` | Yes, it needs them to connect | The last 50, in memory only, until Lend turns off |
+| Secure pages (`https`) | **No** | No |
+| Pages that aren't secure (`http`) | They pass through unencrypted | No |
+| The phones you allowed | Yes | In a file only you can read, until you remove them |
+
+Lend installs no certificate. It has no analytics, doesn't check for updates, and
+contacts nothing by itself. Its log never names a site.
+
+## Who can connect
+
+- Only phones you allowed. Every other device is hung up on.
+- A code works once, for five minutes.
+- Your yes counts only for the two words you saw.
+
+## What phones can't reach
+
+Through Lend, a phone can't reach the Mac itself, or other devices on your home
+network. It can reach what the VPN reaches, because that's the point.
+
+## Use it on networks you trust
+
+<Aside type="caution">
+	Someone on the same Wi-Fi who sets out to could pretend to be your Mac or an allowed
+	phone. Secure pages stay private, but they could see which sites you visit, and could
+	use your connection. Don't use Lend on public Wi-Fi.
+</Aside>
+
+Some Wi-Fi extenders make several devices look like one. Behind one of those, allowing
+one phone may allow the others too.
+
+## Report a problem
+
+Please report a security problem
+[privately on GitHub](https://github.com/alenjosesr/lend/security/advisories/new), not in
+a public issue.

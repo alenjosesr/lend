@@ -1,0 +1,47 @@
+---
+title: "Phones and time"
+description: "List and remove phones, and choose how long Lend stays on."
+---
+
+import Screenshot from '../../../components/Screenshot.astro';
+
+## How long Lend stays on
+
+Lend turns off after 2 hours. Press <kbd>t</kbd> on the screen to change that, or run
+one of these:
+
+```bash
+lend --for 30m
+lend --for 2h
+lend --for 8h
+lend --for always
+```
+
+Lend remembers your choice for next time.
+
+<Screenshot name="time" alt="A list to choose from: 30 minutes, 2 hours, 8 hours, or until I turn it off." />
+
+## List and remove phones
+
+```bash
+lend phones
+```
+
+```bash
+lend phones remove iPhone
+```
+
+A removed phone is cut off at once. On the screen, choose it and press <kbd>x</kbd>.
+
+## How long a phone stays allowed
+
+That depends on whether macOS lets Lend recognise the phone:
+
+| | Allowed until |
+|---|---|
+| **macOS shows Lend the phone** | You remove it. It's allowed on this Wi-Fi only |
+| **macOS hides it** | Lend turns off, the Mac sleeps, or the network changes |
+
+Recent macOS hides nearby devices from some copies of Python, including the ones `uv`
+installs. Lend tells you when that happens. To use the phone again, scan the code
+again. The phone's proxy setting stays as it is.

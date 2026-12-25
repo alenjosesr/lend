@@ -1,0 +1,79 @@
+---
+title: "Troubleshooting"
+description: "What to check when a phone can't connect or pages don't load."
+---
+
+import { Steps } from '@astrojs/starlight/components';
+
+## The phone has no internet
+
+<Steps>
+1. Check whether Lend is on:
+
+   ```bash
+   lend status
+   ```
+
+2. If it's off, set the phone's **Configure Proxy** to **Off**, or turn Lend on again.
+   [Stop and undo](/lend/start/stop-and-undo/) has the steps.
+</Steps>
+
+## The link doesn't open on the phone
+
+- Check that the phone is on the **same Wi-Fi** as the Mac.
+- Guest networks, and some office and hotel networks, keep devices apart. Lend can't
+  work there.
+- If the screen says **Phones can't reach this Mac yet**, macOS is blocking Python. Open
+  **System Settings → Network → Firewall → Options** and allow incoming connections for
+  Python.
+- Some VPNs block devices on the local network. Lend can't change that.
+- A code works for five minutes, for one phone. Press <kbd>a</kbd> for a new one.
+
+## "This phone is not using your Mac yet"
+
+- Check that the address was pasted in full and saved.
+- Turn the phone's Wi-Fi off and on again.
+- Turn off iCloud Private Relay, and any VPN on the phone.
+
+## A work site doesn't open
+
+- Check that it opens on the Mac first.
+- Look at **Recent** on the screen. **Wi-Fi** next to the site means the Mac didn't use
+  the VPN for it.
+- Some apps ignore the phone's proxy setting. Try the site in the browser.
+
+## The phone was allowed, but stopped working
+
+The Mac may have slept, or changed network. If macOS hides phones from Lend, scan the
+code again. [How long a phone stays allowed](/lend/use/phones-and-time/#how-long-a-phone-stays-allowed)
+explains why.
+
+## "Port 8899 is used by another program"
+
+Find out which:
+
+```bash
+lsof -nP -iTCP:8899 -sTCP:LISTEN
+```
+
+Close that program and try again.
+
+## Lend doesn't answer
+
+It may still be sharing. Look for its background program:
+
+```bash
+pgrep -fl "lend engine"
+```
+
+What it did is in `~/Library/Application Support/lend/engine.log`. The log never names
+the sites you visit.
+
+## The Mac itself has no internet
+
+Lend doesn't change the Mac's network settings, but heavy traffic through a VPN might
+upset the VPN's own software. Stop Lend with `lend quit`, then disconnect and reconnect the
+VPN. If that doesn't help, restart the Mac.
+
+Still stuck? [Open an issue](https://github.com/alenjosesr/lend/issues). Leave out
+anything private, such as the names of work sites.

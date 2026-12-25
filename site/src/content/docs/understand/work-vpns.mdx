@@ -1,0 +1,28 @@
+---
+title: "Work VPNs"
+description: "What to check before you share a VPN that isn't yours."
+---
+
+import { Aside } from '@astrojs/starlight/components';
+
+<Aside type="danger" title="Ask first">
+	If the VPN belongs to your employer or school, check that you're allowed to share it
+	with your phone. Many don't allow it.
+</Aside>
+
+## Why it matters
+
+- Phones you allow can reach the same internal sites as your Mac.
+- Your company may check phones before letting them in. Traffic through Lend skips that
+  check.
+- On the company's side, the phone's traffic looks like your Mac's.
+- Lend doesn't hide anything from security software on your Mac, and never will.
+
+Lend asks you once, the first time you turn it on with a VPN connected. It can't know
+what your company allows.
+
+## If the VPN drops
+
+Lend can't pause yet. The phone's traffic continues over the Mac's normal connection.
+Work sites stop opening, but the phone may still send their names over that connection.
+Pausing is next on the [roadmap](/lend/project/roadmap/).

@@ -1,0 +1,20 @@
+---
+title: "Files"
+description: "What Lend keeps on your Mac, and where."
+---
+
+Everything is in one folder that only your user can open:
+
+```text
+~/Library/Application Support/lend/
+├── settings.json   your choices and the phones you allowed
+├── engine.log      what the background program did, without site names
+├── engine.sock     how the screen talks to it
+└── engine.lock     makes sure only one runs
+```
+
+- The log is cut off at 500 KB, and one older copy is kept.
+- Run `lend quit` before you change or delete anything here.
+- To use another folder, set `LEND_FOLDER`.
+
+Lend listens on port **8899**, on your Wi-Fi or Ethernet address only.

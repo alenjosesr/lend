@@ -1,0 +1,76 @@
+---
+title: "Connect a phone"
+description: "Scan a code, compare two words, allow the phone and change one Wi-Fi setting."
+---
+
+import { Aside, Steps, Tabs, TabItem } from '@astrojs/starlight/components';
+import Diagram from '../../../components/Diagram.astro';
+import Screenshot from '../../../components/Screenshot.astro';
+
+<Diagram name="approval" caption="Scan, compare, allow, set. The link in the code works once, for five minutes." />
+
+## On the Mac
+
+<Steps>
+1. Turn sharing on:
+
+   ```bash
+   lend
+   ```
+
+2. If a VPN is connected, Lend asks once whether you want to share it. Press
+   <kbd>y</kbd> if you may.
+
+3. A code appears. If it doesn't, press <kbd>a</kbd>.
+</Steps>
+
+<Screenshot name="code" alt="A square code to scan, beside the words Scan me, use your phone's camera, on the same Wi-Fi." />
+
+## Scan and compare
+
+<Steps>
+1. Scan the code with the phone's camera and open the link.
+
+2. The phone shows two words, such as `amber-river`. The Mac shows two words too.
+
+3. If they match, press <kbd>y</kbd> on the Mac.
+</Steps>
+
+<Screenshot name="ask" alt="A phone wants to connect. Does the phone show these two words? amber-river. The buttons are Allow and Block, and Block is selected." />
+
+<Aside type="caution">
+	If the words differ, press <kbd>n</kbd>. Someone else on the Wi-Fi may be trying to
+	connect. <kbd>Enter</kbd> blocks too, so you can't allow a phone by accident.
+</Aside>
+
+## Change one setting on the phone
+
+The phone's page now shows an address and a **Copy address** button. Copy it, then:
+
+<Tabs syncKey="phone">
+	<TabItem label="iPhone">
+		<Steps>
+		1. Open **Settings**, then **Wi-Fi**.
+		2. Tap **ⓘ** next to your network.
+		3. Tap **Configure Proxy**, then **Automatic**.
+		4. Paste the address into **URL** and tap **Save**.
+		</Steps>
+	</TabItem>
+	<TabItem label="Android">
+		<Steps>
+		1. Open **Settings**, then **Wi-Fi**.
+		2. Open your network and tap **Edit**.
+		3. Under **Advanced**, set **Proxy** to **Proxy Auto-Config**.
+		4. Paste the address and tap **Save**.
+		</Steps>
+
+		Names differ a little between phones. Android hasn't been tested yet.
+	</TabItem>
+</Tabs>
+
+## Check it
+
+Go back to the page and tap **Check my phone**. It should say "This phone is using your
+Mac." The Mac shows the phone as **in use**.
+
+If it doesn't work, see [Troubleshooting](/lend/use/troubleshooting/).
