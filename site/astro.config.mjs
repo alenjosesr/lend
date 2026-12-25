@@ -34,7 +34,10 @@ export default defineConfig({
 				'./src/styles/theme.css',
 			],
 			head: [
-				{ tag: 'meta', attrs: { property: 'og:image', content: `${repo.replace('github.com', 'raw.githubusercontent.com')}/main/docs/images/screens/on-dark.png` } },
+				{ tag: 'meta', attrs: { property: 'og:image', content: `${repo.replace('github.com', 'raw.githubusercontent.com')}/main/docs/images/social-preview.png` } },
+				{ tag: 'meta', attrs: { property: 'og:image:width', content: '1280' } },
+				{ tag: 'meta', attrs: { property: 'og:image:height', content: '640' } },
+				{ tag: 'meta', attrs: { property: 'og:image:alt', content: "Lend: your Mac's connection, on your phone. VPN included." } },
 				{ tag: 'meta', attrs: { name: 'twitter:card', content: 'summary_large_image' } },
 			],
 			expressiveCode: {
