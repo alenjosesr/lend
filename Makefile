@@ -20,6 +20,7 @@ e2e:
 pictures:
 	uv run --with pillow scripts/screens.py
 	uv run scripts/diagrams.py
+	uv run --with pillow scripts/social.py
 
 docs:
 	cd site && npm ci && npm run dev
