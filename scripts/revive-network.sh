@@ -70,8 +70,8 @@ done
 
 if $filter_problem; then
     say "What to do"
-    echo "  Lookups are stuck inside the company's Cisco Secure Client. Disconnect the VPN in"
-    echo "  Cisco Secure Client and connect again. If names still fail, ask your IT team."
+    echo "  Lookups are stuck inside the VPN's own software. Disconnect the VPN in"
+    echo "  its app and connect again. If names still fail, ask whoever runs the VPN."
 fi
 
 say "On your phone"
