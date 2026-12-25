@@ -207,7 +207,10 @@ make e2e         # a Mac, a phone, a stranger and two sites, in containers with 
 make docs        # the documentation, on your computer
 ```
 
-[Contributing](https://alenjosesr.github.io/lend/project/contributing/) ·
+Found a problem or have an idea? [Open an issue](https://github.com/alenjosesr/lend/issues),
+then send a pull request. The maintainer merges and releases.
+
+[Contributing](CONTRIBUTING.md) ·
 [Design](docs/adr/0001-lend.md) · [Changelog](CHANGELOG.md)
 
 <a id="licence"></a>

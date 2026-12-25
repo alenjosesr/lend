@@ -1,9 +1,33 @@
 ---
 title: "Contributing"
-description: "Run the tests, the container test and this site, and release a version."
+description: "How to suggest a change, run the tests, and who merges and releases."
 ---
 
 import { Steps } from '@astrojs/starlight/components';
+
+Anyone can suggest a change. The maintainer reviews it, merges it and makes releases.
+
+| | Contributors | Maintainer |
+|---|:-:|:-:|
+| Open issues | Yes | Yes |
+| Open pull requests | Yes | Yes |
+| Merge to `main` | No | **Yes** |
+| Release a version | No | **Yes** |
+
+## Suggest a change
+
+<Steps>
+1. [Open an issue](https://github.com/alenjosesr/lend/issues/new) that says what is wrong or
+   what you'd like. For anything bigger than a small fix, wait for an answer before you
+   write code.
+2. Fork the repository and make the change on a branch.
+3. Run `make test lint`. Add a test that fails without your change.
+4. Open a pull request to `main` that names the issue, for example `Fixes #12`.
+5. The checks run by themselves. The maintainer reviews the change and merges it.
+</Steps>
+
+Leave out anything private, such as the names of work sites. Report security problems
+[privately](https://github.com/alenjosesr/lend/security/advisories/new).
 
 ## Set up
 
@@ -34,11 +58,13 @@ To work on the screen, use `uv run lend --demo`.
 | `make pictures` | Draws the screenshots, the animation and the diagrams. Needs Google Chrome |
 | `make docs` | Shows this site on your computer. Needs Node |
 
-## Release a version
+## Releases (maintainer only)
+
+Contributors don't need to change the version or push tags.
 
 <Steps>
 1. Write the version everywhere: `make bump VERSION=0.2.0`
-2. Add a section for it to `CHANGELOG.md`, and merge.
+2. Add a section for it to `CHANGELOG.md`, and merge to `main`.
 3. Push the tag: `git tag v0.2.0 && git push origin v0.2.0`
 </Steps>
 
