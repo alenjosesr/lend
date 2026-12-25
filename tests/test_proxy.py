@@ -4,6 +4,7 @@ import logging
 import os
 import socket
 import time
+from ipaddress import ip_interface
 
 import pytest
 from aio import async_test
@@ -11,6 +12,7 @@ from fakes import FakeSystem
 
 from lend.engine.proxy import Limits, Proxy
 from lend.engine.setup import Setup
+from lend.policy.addresses import Interface
 from lend.policy.approval import Approvals
 from lend.settings import Settings
 
@@ -485,3 +487,30 @@ async def test_nothing_is_sent_if_turned_off_while_connecting(monkeypatch):
         assert await everything(reader) == b""
         await asyncio.sleep(0.05)
     assert seen == b""
+
+
+@async_test
+async def test_recent_sites_say_whether_they_used_the_vpn():
+    async with lend() as proxy, Site(echo) as site:
+        await connect(proxy, site.port)
+        assert proxy.recent() == [(ME, False)]
+        proxy._system.others = [Interface("utun9", ip_interface(f"{ME}/32"))]
+        await connect(proxy, site.port, "localhost")
+        await connect(proxy, site.port)
+        assert proxy.recent() == [(ME, True), ("localhost", True)]  # Newest first, once each.
+        proxy.sharing = False
+        assert proxy.recent() == []
+
+
+@async_test
+async def test_only_fifty_recent_sites_are_kept(monkeypatch):
+    async with lend() as proxy, Site(echo) as site:
+
+        async def look_up(request):
+            return [ME]
+
+        monkeypatch.setattr(proxy, "_look_up", look_up)
+        for number in range(55):
+            await connect(proxy, site.port, f"site{number}.example")
+        recent = proxy.recent()
+        assert len(recent) == 50 and recent[0] == ("site54.example", False)

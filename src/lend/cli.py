@@ -3,13 +3,14 @@
 import argparse
 import json
 import os
+import re
+import select
+import subprocess
 import sys
 import time
 from urllib.parse import SplitResult, urlsplit
 
-import segno
-
-from lend import __version__, control
+from lend import __version__, control, qr, words
 
 CHOICES = {"30m": 30, "2h": 120, "8h": 480, "always": None}
 
@@ -50,17 +51,8 @@ def _ask(action: str, **values) -> dict:
 
 
 def _time_left(status: dict) -> str:
-    seconds = status["off_in_seconds"]
-    if seconds is None:
-        return "Stays on until you turn it off."
-    hours, minutes = divmod(seconds // 60, 60)
-    if not hours and not minutes:
-        return "Turns off in less than a minute."
-    return "Turns off in " + (f"{hours}h {minutes}m." if hours else f"{minutes}m.")
-
-
-def _size(count: int) -> str:
-    return f"{count / 1e9:.1f} GB" if count >= 1e9 else f"{count / 1e6:.1f} MB"
+    left = words.time_left(status["off_in_seconds"])
+    return f"{left[0].upper()}{left[1:]}."
 
 
 def _describe(status: dict) -> str:
@@ -71,23 +63,70 @@ def _describe(status: dict) -> str:
     return f"{_green('Lend is on.')} {_time_left(status)}"
 
 
-def qr(text: str) -> list[str]:
-    """Two rows of squares per line, always black on white so a camera can read it.
-
-    The colours are numbered because terminal themes change the named ones.
-    """
-    rows = [list(row) for row in segno.make(text, error="l").matrix_iter(border=3)]
-    if len(rows) % 2:
-        rows.append([0] * len(rows[0]))
-    lines = []
-    for top, bottom in zip(rows[::2], rows[1::2], strict=True):
-        squares = "".join(" ▄▀█"[2 * bool(a) + bool(b)] for a, b in zip(top, bottom, strict=True))
-        lines.append(f"\x1b[38;5;16;48;5;231m{squares}\x1b[0m")
-    return lines
+def _code(text: str) -> list[str]:
+    """Always black on white. The colours are numbered because themes change the named ones."""
+    return [f"\x1b[38;5;16;48;5;231m{line}\x1b[0m" for line in qr.squares(text)]
 
 
-def _turn_on(choice: str | None) -> int:
+def _light_terminal() -> bool:
+    """Asks the terminal for its background colour. Dark if it doesn't say."""
+    import termios
+    import tty
+
+    here = sys.stdin.fileno()
+    before = termios.tcgetattr(here)
+    answer = b""
+    try:
+        tty.setcbreak(here, termios.TCSANOW)
+        # Every terminal answers the second question, so there's no waiting for the first.
+        os.write(sys.stdout.fileno(), b"\x1b]11;?\x1b\\\x1b[c")
+        while not re.search(rb"\x1b\[\?[\d;]*c", answer) and select.select([here], [], [], 0.5)[0]:
+            answer += os.read(here, 256)
+    finally:
+        termios.tcsetattr(here, termios.TCSANOW, before)
+    found = re.search(rb"rgba?:([0-9a-fA-F]+)/([0-9a-fA-F]+)/([0-9a-fA-F]+)", answer)
+    if not found:
+        return False
+    red, green, blue = (int(part, 16) / (16 ** len(part) - 1) for part in found.groups())
+    return 0.299 * red + 0.587 * green + 0.114 * blue > 0.5
+
+
+def _reduce_motion() -> bool:
+    """The setting in System Settings, Accessibility."""
+    ask = ["/usr/bin/defaults", "read", "com.apple.Accessibility", "ReduceMotionEnabled"]
+    try:
+        return subprocess.run(ask, capture_output=True, timeout=2).stdout.strip() == b"1"
+    except (OSError, subprocess.TimeoutExpired):
+        return False
+
+
+def _screen(values: dict, demo: bool = False) -> int:
+    from lend.tui.app import LendApp, LiveEngine  # Slow to load, and only this needs it.
+    from lend.tui.demo import DemoEngine
+
+    app = LendApp(
+        DemoEngine() if demo else LiveEngine(), values, light=_light_terminal(), demo=demo
+    )
+    if _reduce_motion():
+        app.animation_level = "none"
+    app.run()
+    if app.return_code:
+        return app.return_code
+    if demo:
+        print("That was a demo. Nothing was shared. For real: lend")
+    elif not app.answering:
+        return _fail("Lend isn't answering, so it may still be sharing. To check: lend status")
+    elif app.status["state"] == "off":
+        print("Lend is off. If pages don't load on your phone, set Configure Proxy to Off.")
+    else:
+        print(f"Still sharing. {_time_left(app.status)} To stop now: lend off")
+    return 0
+
+
+def _turn_on(choice: str | None, plain: bool) -> int:
     values = {} if choice is None else {"minutes": CHOICES[choice]}
+    if _is_terminal() and not plain and os.environ.get("TERM") != "dumb":
+        return _screen(values)
     control.ensure_running(control.folder())
     reply = _try("on", **values)
     if reply.get("needs") == "vpn":
@@ -107,7 +146,7 @@ def _turn_on(choice: str | None) -> int:
         print(f"To add a phone, run lend in a terminal, or open {link['url']}")
         return 0
     print("\nTo add a phone, scan this with its camera:\n")
-    print("\n".join(qr(link["url"])))
+    print("\n".join(_code(link["url"])))
     print(f"\n{link['url']}")
     print(f"If that doesn't open: {link['ip_url']}\n")
     try:
@@ -143,7 +182,7 @@ def _follow(status: dict, mac: SplitResult) -> int:
             scanned = True
             question = f'{phone["kind"]} wants to connect. Does it show "{phone["words"]}"? Allow?'
             allow = _yes(question)
-            reply = _try("decide", ip=phone["ip"], allow=allow)
+            reply = _try("decide", ip=phone["ip"], words=phone["words"], allow=allow)
             if not reply["ok"]:
                 print(reply["error"])
             else:
@@ -176,13 +215,13 @@ def _status(as_json: bool) -> int:
         for name in status["phones"]:
             print(f"{name} is connected.")
         if status["state"] != "off":
-            print(f"Down {_size(status['bytes_down'])}, up {_size(status['bytes_up'])}.")
+            print(f"Down {words.size(status['bytes_down'])}, up {words.size(status['bytes_up'])}.")
     return 3 if status["state"] == "off" else 0
 
 
 def _off() -> int:
     _ask("off")
-    print("Lend is off. If pages are slow on your phone, set Configure Proxy to Off.")
+    print("Lend is off. If pages don't load on your phone, set Configure Proxy to Off.")
     return 0
 
 
@@ -218,6 +257,8 @@ def _arguments(argv: list[str]) -> argparse.Namespace:
     parser.add_argument(
         "--for", dest="choice", choices=CHOICES, help="how long to share for (remembered)"
     )
+    parser.add_argument("--plain", action="store_true", help="plain lines instead of the screen")
+    parser.add_argument("--demo", action="store_true", help="try the screen without sharing")
     commands = parser.add_subparsers(dest="command", metavar="command")
     status = commands.add_parser("status", help="show whether sharing is on")
     status.add_argument("--json", action="store_true", help="for scripts")
@@ -236,10 +277,12 @@ def main(argv: list[str] | None = None) -> int:
         control.run_engine()
         return 0
     given = _arguments(argv)
+    if given.demo:
+        return _screen({}, demo=True) if _is_terminal() else _fail("Run this in a terminal.")
     try:
         match given.command:
             case None:
-                return _turn_on(given.choice)
+                return _turn_on(given.choice, given.plain)
             case "phones":
                 control.ensure_running(control.folder())
                 return _phones(given.name if given.change else None)

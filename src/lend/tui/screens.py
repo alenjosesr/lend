@@ -1,0 +1,148 @@
+"""The questions and pages that open over the main screen."""
+
+import time
+
+from rich.text import Text
+from textual import on
+from textual.app import ComposeResult
+from textual.binding import Binding
+from textual.containers import Horizontal, Vertical, VerticalScroll
+from textual.screen import ModalScreen
+from textual.widgets import Button, OptionList, Static
+from textual.widgets.option_list import Option
+
+from lend import qr
+
+TIMES = {30: "30 minutes", 120: "2 hours", 480: "8 hours", None: "Until I turn it off"}
+_NEW_CODE_SECONDS = 240  # A link works for 300.
+
+
+class ConfirmScreen(ModalScreen[bool | None]):
+    """A yes or no question. "No" is always the one that Enter picks first."""
+
+    BINDINGS = [
+        Binding("y", "answer(True)", "Yes"),
+        Binding("n,escape", "answer(False)", "No"),
+        Binding("left,right,up,down", "other", show=False),
+    ]
+
+    def __init__(self, title: str, question: str | Text, yes: str, no: str = "Cancel") -> None:
+        super().__init__()
+        self._title, self._question, self._yes, self._no = title, question, yes, no
+
+    def compose(self) -> ComposeResult:
+        with Vertical(classes="box") as box:
+            box.border_title = self._title
+            with VerticalScroll(can_focus=False):
+                yield Static(self._question, markup=False)
+            with Horizontal():
+                yield Button(f"{self._yes} (y)", id="yes")
+                yield Button(f"{self._no} (n)", id="no")
+
+    def on_mount(self) -> None:
+        self.query_one("#no").focus()
+
+    @on(Button.Pressed)
+    def _pressed(self, event: Button.Pressed) -> None:
+        self.dismiss(event.button.id == "yes")
+
+    def action_answer(self, yes: bool) -> None:
+        self.dismiss(yes)
+
+    def action_other(self) -> None:
+        self.focus_next()
+
+
+class AskScreen(ConfirmScreen):
+    """A phone wants to connect."""
+
+    def __init__(self, asked: dict, words_style: str) -> None:
+        self.asked = asked
+        question = Text.assemble(
+            f"An {asked['kind']}" if asked["kind"][0] in "iA" else "A phone",
+            " on this Wi-Fi wants to use this Mac's connection.\n\n"
+            "Does the phone show these two words?\n\n",
+            (f"  {asked['words']}  ", words_style),
+            "\n\nIf not, choose Block.",
+        )
+        super().__init__("A phone wants to connect", question, "Allow", "Block")
+
+
+class TimeScreen(ModalScreen[dict | None]):
+    """How long to share for."""
+
+    BINDINGS = [Binding("escape", "dismiss(None)", "Cancel")]
+
+    def compose(self) -> ComposeResult:
+        with Vertical(classes="box") as box:
+            box.border_title = "Turn off after"
+            yield OptionList(*(Option(label) for label in TIMES.values()))
+            yield Static("↑↓ choose   enter confirm   esc cancel", classes="hint")
+
+    def on_mount(self) -> None:
+        self.query_one(OptionList).highlighted = 1
+
+    @on(OptionList.OptionSelected)
+    def _chosen(self, event: OptionList.OptionSelected) -> None:
+        self.dismiss({"minutes": list(TIMES)[event.option_index]})
+
+
+class PairScreen(ModalScreen[None]):
+    """The code a phone scans."""
+
+    BINDINGS = [Binding("escape,q,a", "dismiss(None)", "Close")]
+
+    def __init__(self, link: dict) -> None:
+        super().__init__()
+        self.warning = ""
+        self._use(link)
+
+    def _use(self, link: dict) -> None:
+        self.link, self.code = link, qr.squares(link["url"])
+        self._renew_at = time.monotonic() + _NEW_CODE_SECONDS
+
+    @property
+    def is_old(self) -> bool:
+        return time.monotonic() >= self._renew_at
+
+    def compose(self) -> ComposeResult:
+        with Horizontal(id="pair"):
+            yield Static(id="code", markup=False)
+            with VerticalScroll(can_focus=False):
+                yield Static(id="steps", markup=False)
+
+    def on_mount(self) -> None:
+        self._draw()
+
+    def on_resize(self) -> None:
+        self._draw()
+
+    def renew(self, link: dict) -> None:
+        self._use(link)
+        self._draw()
+
+    def warn(self, warning: str) -> None:
+        if warning != self.warning:
+            self.warning = warning
+            self._draw()
+
+    def _draw(self) -> None:
+        code = self.query_one("#code", Static)
+        width, height = len(self.code[0]), len(self.code)
+        code.display = self.app.size.width >= width + 12 and self.app.size.height >= height
+        code.styles.width, code.styles.height = width, height
+        code.update(Text("\n".join(self.code), no_wrap=True))
+        look = self.app.theme_variables
+        steps = Text()
+        if self.warning:
+            steps.append(f"{self.warning}\n\n", look["warning"])
+        if code.display:
+            steps.append("Scan me\n", f"bold {look['accent']}")
+            steps.append("Use your phone's camera, on the same Wi-Fi.\n\n")
+        else:
+            steps.append("Make this window bigger to see the code.\n\n", look["warning"])
+        steps.append("esc", f"bold {look['accent']}")
+        steps.append(" close\n\n")
+        steps.append("No camera? Open\n", look["muted"])
+        steps.append(self.link["ip_url"], look["info"])
+        self.query_one("#steps", Static).update(steps)

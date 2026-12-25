@@ -1,0 +1,61 @@
+Screen { background: $background; color: $foreground; }
+
+#logo { height: 4; margin: 1 1 0 1; }
+#sharing, #phones, #recent {
+    border: round $rule;
+    border-title-color: $ink;
+    border-title-style: bold;
+    border-subtitle-color: $warning;
+    background: $background;
+    padding: 0 1;
+    margin: 0 1;
+}
+#sharing { height: auto; }
+#sharing.-on { border: round $accent; }
+#state, #path, #speed { height: 1; }
+#path { margin: 1 0; }
+#note { height: auto; }
+#phones { height: auto; max-height: 6; }
+#phones:focus { border: round $info; background-tint: transparent; }
+#phones > .option-list--option-highlighted, #phones:focus > .option-list--option-highlighted {
+    background: $surface; color: $foreground; text-style: none;
+}
+#recent { height: 1fr; min-height: 3; }
+
+Footer { background: $background; }
+FooterKey { background: $background; }
+FooterKey .footer-key--key { background: $background; color: $accent; text-style: bold; }
+FooterKey .footer-key--description { background: $background; color: $muted; }
+
+.-short #logo { display: none; }
+.-short #path { margin: 0; }
+.-tiny #logo, .-tiny #path, .-tiny #speed, .-tiny #phones, .-tiny #recent { display: none; }
+
+ModalScreen { align: center middle; background: $background 70%; }
+.box {
+    width: 62; max-width: 100%; height: auto; max-height: 100%;
+    border: round $accent;
+    border-title-color: $ink;
+    border-title-style: bold;
+    background: $surface;
+    padding: 1 2;
+}
+.box VerticalScroll { height: auto; max-height: 14; }
+.box Horizontal { height: auto; margin-top: 1; }
+.box OptionList { height: auto; border: none; background: $surface; background-tint: transparent; padding: 0; }
+.box OptionList > .option-list--option-highlighted { background: $accent; color: $on-accent; }
+.hint { color: $muted; margin-top: 1; }
+Button {
+    border: none; height: 1; min-width: 14; margin-right: 2;
+    background: $rule; color: $foreground;
+}
+Button:focus { background: $accent; color: $on-accent; text-style: bold; }
+.-tiny .box { padding: 0 1; }
+
+#pair { width: auto; max-width: 78; height: auto; max-height: 100%; background: $surface; }
+#code { color: #000000; background: #ffffff; }
+#pair VerticalScroll { width: 34; max-width: 1fr; height: 20; max-height: 100%; padding: 1 2; }
+.-narrow #pair { width: 100%; }
+.-narrow #pair VerticalScroll { width: 1fr; padding: 0 1; }
+
+Toast { background: $surface; color: $foreground; }

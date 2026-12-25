@@ -150,6 +150,19 @@ class _Control:
     async def do_status(self) -> dict:
         return {"status": asdict(self.engine.status())}
 
+    async def do_watch(self) -> dict:
+        """Everything a screen shows. Kept apart from status, which scripts may write down."""
+        await self.engine.look()
+        status = self.engine.status()
+        on = status.state == "on"
+        return {
+            "status": asdict(status),
+            "phones": [asdict(p) for p in self.approvals.phones()],
+            "recent": self.proxy.recent(),
+            "vpn": self.engine.vpn_is_up(),
+            "listening": [self.proxy.ip, self.proxy.port] if on else None,
+        }
+
     async def do_on(self, confirm_vpn: bool = False, **choice: int | None) -> None:
         if choice:
             minutes = choice.pop("minutes")
@@ -177,8 +190,9 @@ class _Control:
             "ip_url": f"http://{self.proxy.ip}:{self.proxy.port}{path}",
         }
 
-    async def do_decide(self, ip: str, allow: bool) -> dict | None:
-        asked = next((p for p in self.setup.pending() if p.ip == ip), None)
+    async def do_decide(self, ip: str, words: str, allow: bool) -> dict | None:
+        # The words are part of the answer: a newer request from the same address needs its own.
+        asked = next((p for p in self.setup.pending() if (p.ip, p.words) == (ip, words)), None)
         if not asked:
             raise Problem("That phone is no longer waiting. Scan the code again.")
         if allow is True:

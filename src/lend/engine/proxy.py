@@ -25,6 +25,7 @@ log = logging.getLogger(__name__)
 
 _CHUNK = 256 * 1024
 _NEXT_ADDRESS_SECONDS = 0.25
+_RECENT = 50
 
 Streams = tuple[asyncio.StreamReader, asyncio.StreamWriter]
 
@@ -111,6 +112,7 @@ class Proxy:
             lambda: asyncio.Semaphore(self._limits.per_device)
         )
         self._bytes: Counter[str] = Counter()
+        self._recent: dict[str, bool] = {}  # Site to whether it used the VPN. Oldest first.
         self.ip = ""
         self.port = 0
 
@@ -143,6 +145,7 @@ class Proxy:
     def sharing(self, on: bool) -> None:
         self._sharing = on
         if not on:
+            self._recent.clear()
             self._drop(lambda _: True)
 
     def drop_unapproved(self) -> None:
@@ -163,6 +166,19 @@ class Proxy:
     def stats(self) -> Stats:
         busy = [link.ip for link in self._links if link.busy]
         return Stats(len(busy), self._bytes["down"], self._bytes["up"], sorted(set(busy)))
+
+    def recent(self) -> list[tuple[str, bool]]:
+        """The last sites, newest first. Only ever in memory, and forgotten when turned off."""
+        return list(reversed(self._recent.items()))
+
+    def _note(self, host: str, site: asyncio.StreamWriter) -> None:
+        mine = site.get_extra_info("sockname")
+        ours = mine[0].split("%")[0] if mine else ""
+        vpn = any(i.is_tunnel and str(i.address.ip) == ours for i in self._system.interfaces())
+        self._recent.pop(host, None)
+        self._recent[host] = vpn
+        if len(self._recent) > _RECENT:
+            del self._recent[next(iter(self._recent))]
 
     # One connection
 
@@ -222,6 +238,7 @@ class Proxy:
         if not self._sharing or not self._approvals.allowed(link.ip):
             return  # Turned off or removed while connecting.
         link.active, link.busy = time.monotonic(), True
+        self._note(request.host, site[1])
         if request.kind == "connect":
             writer.write(b"HTTP/1.1 200 Connection established\r\n\r\n")
             await self._relay((reader, writer), site, link, None)

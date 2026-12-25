@@ -7,7 +7,10 @@ license = "Apache-2.0"
 requires-python = ">=3.11"
 authors = [{ name = "Alen Joses R" }]
 keywords = ["vpn", "proxy", "iphone", "android", "network"]
-dependencies = ["segno>=1.6"]
+dependencies = [
+    "segno>=1.6",
+    "textual>=8.2,<9",
+]
 
 [project.scripts]
 lend = "lend.cli:main"

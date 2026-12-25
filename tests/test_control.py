@@ -68,6 +68,12 @@ async def scan(ask):
     writer.close()
 
 
+async def answer(ask, allow):
+    """Answers the phone that is waiting."""
+    [asked] = (await ask("status"))["status"]["pending"]
+    return await ask("decide", ip=asked["ip"], words=asked["words"], allow=allow)
+
+
 @async_test
 async def test_files_are_private(folder, system):
     async with running(folder, system):
@@ -95,7 +101,7 @@ async def test_allow_list_and_remove_a_phone(folder, system):
     async with running(folder, system) as ask:
         await ask("on")
         await scan(ask)
-        assert (await ask("decide", ip="127.0.0.1", allow=True))["ok"]
+        assert (await answer(ask, True))["ok"]
         [phone] = (await ask("phones"))["phones"]
         assert phone["name"] == "iPhone"
         assert "6a:00:5e:00:53:01" in (folder / "settings.json").read_text()
@@ -110,7 +116,7 @@ async def test_a_phone_macos_hides_can_be_allowed_and_refused(folder, system):
         await ask("on")
         for allow, names in [(True, ["iPhone"]), (False, [])]:
             await scan(ask)
-            reply = await ask("decide", ip="127.0.0.1", allow=allow)
+            reply = await answer(ask, allow)
             assert reply == ({"ok": True, "remembered": False} if allow else {"ok": True})
             assert [p["name"] for p in (await ask("phones"))["phones"]] == names
 
@@ -209,7 +215,7 @@ async def test_no_takes_back_an_earlier_yes(folder, system):
         await ask("on")
         for allow in (True, False):
             await scan(ask)
-            assert (await ask("decide", ip="127.0.0.1", allow=allow))["ok"]
+            assert (await answer(ask, allow))["ok"]
         assert (await ask("phones"))["phones"] == []
 
 
@@ -221,3 +227,35 @@ def test_a_silent_engine_is_not_taken_for_a_stopped_one(folder, monkeypatch):
         silent.listen()
         with pytest.raises(control.NotAnswering):
             control.call(folder, "off")
+
+
+@async_test
+async def test_watch_has_what_a_screen_shows(folder, system):
+    async with running(folder, system) as ask:
+        seen = await ask("watch")
+        assert seen["status"]["state"] == "off" and seen["listening"] is None
+        await ask("on")
+        seen = await ask("watch")
+        assert (seen["vpn"], seen["phones"], seen["recent"]) == (False, [], [])
+        assert seen["listening"][0] == "127.0.0.1" and seen["listening"][1] > 0
+        system.others = [Interface("utun9", ip_interface("198.51.100.7/32"))]
+        assert (await ask("watch"))["vpn"] is True
+
+
+@async_test
+async def test_status_never_names_sites(folder, system):
+    async with running(folder, system) as ask:
+        await ask("on")
+        assert "recent" not in json.dumps(await ask("status"))
+
+
+@async_test
+async def test_a_yes_counts_only_for_the_words_that_were_shown(folder, system):
+    async with running(folder, system) as ask:
+        await ask("on")
+        await scan(ask)
+        [asked] = (await ask("status"))["status"]["pending"]
+        wrong = await ask("decide", ip=asked["ip"], words="other-words", allow=True)
+        assert not wrong["ok"] and not (await ask("phones"))["phones"]
+        right = await ask("decide", ip=asked["ip"], words=asked["words"], allow=True)
+        assert right["ok"] and (await ask("phones"))["phones"]

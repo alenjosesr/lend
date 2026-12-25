@@ -1,3 +1,8 @@
+import os
+import pty
+import threading
+from types import SimpleNamespace
+
 import pytest
 
 from lend import cli, control
@@ -74,19 +79,19 @@ def terminal(monkeypatch):
 def test_not_a_terminal(engine, capsys, monkeypatch):
     monkeypatch.setattr("builtins.input", lambda _: pytest.fail("waited for a key"))
     engine.statuses = [{}]
-    assert cli.main([]) == 0
+    assert cli.main(["--plain"]) == 0
     out = capsys.readouterr().out
     assert "\x1b" not in out and "http://my-mac.local:8899/s/abc" in out
     engine.vpn = True
-    assert cli.main([]) == 1
+    assert cli.main(["--plain"]) == 1
 
 
 def test_allow_a_phone(engine, terminal, capsys):
     terminal[0].append("y")
     engine.statuses = [{}, {"pending": [ASKED]}, {"phones": ["iPhone"]}, {}]
-    assert cli.main([]) == 0
+    assert cli.main(["--plain"]) == 0
     assert terminal[1] == ['iPhone wants to connect. Does it show "amber-river"? Allow? [y/N] ']
-    assert engine.did("decide") == [{"ip": "192.0.2.77", "allow": True}]
+    assert engine.did("decide") == [{"ip": "192.0.2.77", "words": "amber-river", "allow": True}]
     out = capsys.readouterr().out
     assert "iPhone is connected." in out
     assert "Pause if the VPN drops is not available yet." in out
@@ -95,25 +100,25 @@ def test_allow_a_phone(engine, terminal, capsys):
 def test_anything_but_yes_blocks_the_phone(engine, terminal):
     terminal[0].append("")
     engine.statuses = [{}, {"pending": [ASKED]}, {}]
-    cli.main([])
-    assert engine.did("decide") == [{"ip": "192.0.2.77", "allow": False}]
+    cli.main(["--plain"])
+    assert engine.did("decide") == [{"ip": "192.0.2.77", "words": "amber-river", "allow": False}]
 
 
 def test_first_vpn_use_asks_and_no_leaves_it_off(engine, terminal, capsys):
     engine.vpn = True
     terminal[0].append("n")
-    assert cli.main([]) == 1
+    assert cli.main(["--plain"]) == 1
     assert terminal[1] == ["Your VPN is shared. Continue? [y/N] "]
     assert engine.did("on") == [{}]
     terminal[0].append("yes")
     engine.statuses = [{}, {}]
-    assert cli.main([]) == 0
+    assert cli.main(["--plain"]) == 0
     assert engine.did("on")[-1] == {"confirm_vpn": True}
 
 
 def test_ctrl_c_leaves_sharing_on(engine, terminal, capsys):
     engine.statuses = [{}, {}]
-    assert cli.main([]) == 0
+    assert cli.main(["--plain"]) == 0
     assert capsys.readouterr().out.endswith(
         "Still sharing. Turns off in 1h 42m. To stop now: lend off\n"
     )
@@ -122,7 +127,7 @@ def test_ctrl_c_leaves_sharing_on(engine, terminal, capsys):
 
 def test_auto_off_ends_the_command(engine, terminal, capsys):
     engine.statuses = [{}, {"state": "off", "address": None, "off_in_seconds": None}, {}]
-    assert cli.main([]) == 0
+    assert cli.main(["--plain"]) == 0
     assert "Lend is off." in capsys.readouterr().out
 
 
@@ -187,7 +192,7 @@ def test_phones(engine, capsys):
 
 
 def test_qr_code_is_dark_on_light():
-    code = cli.qr("http://my-mac.local:8899/s/abc")
+    code = cli._code("http://my-mac.local:8899/s/abc")
     assert all(
         line.startswith("\x1b[38;5;16;48;5;231m") and line.endswith("\x1b[0m") for line in code
     )
@@ -201,7 +206,7 @@ def test_says_when_macos_keeps_phones_out(engine, terminal, capsys, monkeypatch)
     answers = [False, False, True]
     monkeypatch.setattr(control, "reachable", lambda ip, port: answers.pop(0))
     engine.statuses = [{}, {}, {}, {}]
-    cli.main([])
+    cli.main(["--plain"])
     out = capsys.readouterr().out
     assert out.count("Phones can't reach this Mac yet.") == 1
     assert out.count("Phones can reach this Mac now.") == 1
@@ -239,6 +244,42 @@ def test_says_when_a_phone_is_not_remembered(engine, terminal, capsys):
     engine.remembered = False
     terminal[0].append("y")
     engine.statuses = [{}, {"pending": [ASKED]}, {}]
-    cli.main([])
+    cli.main(["--plain"])
     out = capsys.readouterr().out
     assert "Allowed until Lend turns off or this Mac sleeps." in out
+
+
+def test_a_terminal_gets_the_screen(engine, terminal, monkeypatch):
+    opened = []
+    monkeypatch.setattr(cli, "_screen", lambda values, demo=False: opened.append((values, demo)))
+    monkeypatch.setenv("TERM", "xterm-256color")
+    cli.main(["--for", "30m"])
+    cli.main(["--demo"])
+    assert opened == [({"minutes": 30}, False), ({}, True)]
+
+
+@pytest.mark.parametrize(
+    "answer,light",
+    [
+        (b"\x1b]11;rgb:ffff/ffff/f0f0\x1b\\\x1b[?62;c", True),
+        (b"\x1b]11;rgb:0a0a/0c0c/0b0b\x07\x1b[?62;c", False),
+        (b"\x1b[?1;2c", False),
+    ],
+)
+def test_asks_the_terminal_whether_it_is_light(answer, light, monkeypatch):
+    outer, inner = pty.openpty()
+
+    def terminal():
+        asked = b""
+        while not asked.endswith(b"\x1b[c"):
+            asked += os.read(outer, 1024)
+        os.write(outer, answer)
+
+    threading.Thread(target=terminal, daemon=True).start()
+    try:
+        monkeypatch.setattr(cli.sys, "stdin", SimpleNamespace(fileno=lambda: inner))
+        monkeypatch.setattr(cli.sys, "stdout", SimpleNamespace(fileno=lambda: inner))
+        assert cli._light_terminal() is light
+    finally:
+        os.close(outer)
+        os.close(inner)

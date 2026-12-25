@@ -85,7 +85,7 @@ class Engine:
     async def turn_on(self) -> None:
         """Also starts the time until auto-off again, if sharing is already on."""
         async with self._changing:
-            if self._vpn_is_up() and not self._settings.vpn_confirmed:
+            if self.vpn_is_up() and not self._settings.vpn_confirmed:
                 raise VpnNotConfirmed
             await self._listen()
             self._keep_open = True
@@ -142,10 +142,16 @@ class Engine:
             bytes_up=stats.bytes_up,
         )
 
+    async def look(self) -> None:
+        """Asks macOS now, away from the traffic, so what a screen asks next is ready."""
+        await asyncio.get_running_loop().run_in_executor(
+            self._questions, lambda: (self._system.interfaces(), self._system.network_id())
+        )
+
     def address(self) -> str:
         return f"http://{self._system.host_name()}:{self._proxy.port}"
 
-    def _vpn_is_up(self) -> bool:
+    def vpn_is_up(self) -> bool:
         # macOS keeps tunnels of its own, but only with IPv6 addresses.
         return any(i.is_tunnel and i.address.version == 4 for i in self._system.interfaces())
 
